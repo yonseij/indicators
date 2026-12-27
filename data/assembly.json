@@ -1,5 +1,5 @@
 {
-  "asof": "2026-12-10",
+  "asof": "2026-12-28",
   "total": 299,
   "parties": [
     {
@@ -52,8 +52,6 @@
   ],
   "why": "처음에는 12월 9일 조희대 대법원장 탄핵소추안을 함께 낸 다섯 당을 골라 두었다.",
   "src": [
-    "https://weekly.khan.co.kr/article/202612142232001",
-    "https://www.lawtimes.co.kr/news/articleView.html?idxno=230860",
-    "https://mobile.newsis.com/view/NISX20260604_0003656298"
+    "https://open.assembly.go.kr/"
   ]
 }

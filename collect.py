@@ -3,10 +3,10 @@
 
   python3 collect.py          새 값을 받고 out/ 을 만든다
   python3 collect.py build    받지 않고 out/ 만 만든다
+  python3 collect.py seats 299 더불어민주당=161 국민의힘=109 …    국회 명부에서 읽은 의석을 검산해 적는다
 
 지키는 것: 못 받으면 옛 값과 옛 날짜를 그대로 둔다. 터무니없이 튄 값은 싣지 않는다.
-의석(data/assembly.json)은 하루 한 번 국회 명부에서 센다.
-지지율(data/polls.json)과 선거일은 주간 작업이 적고, 여기서는 검사만 한다.
+지지율(data/polls.json), 의석(data/assembly.json), 선거일은 예약 작업이 적고, 여기서는 검사만 한다.
 """
 import csv, datetime as D, hashlib, io, json, os, re, shutil, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
@@ -155,40 +155,34 @@ def collect():
             WARN.append(f"{m['n']}: 받지 못함 ({hide(e)}{why(e)})")
 
 
-# ── 의석: 열린국회정보의 국회의원 명부에서 정당마다 몇 명인지 센다. 인증키가 없으면 몇 쪽을 달라고 해도 첫 다섯 명만 주지만, 조건에 맞는 사람 수는 온전히 알려 준다
-ROLL = "nwvrqwxyaytdsfvhu"
-
-
-def roll(**q):
-    q = urllib.parse.urlencode({"Type": "json", "pIndex": 1, "pSize": 1, **q})
-    d = json.loads(get(f"https://open.assembly.go.kr/portal/openapi/{ROLL}?{q}"))
-    if (d.get("RESULT") or {}).get("CODE") == "INFO-200":   # 해당하는 사람이 없음
-        return 0
-    if ROLL not in d:
-        raise ValueError(str(d)[:120])
-    return int(d[ROLL][0]["head"][0]["list_total_count"])
-
-
-def seats():
+# ── 의석: 열린국회정보의 의원 명부는 정당 이름으로 거르면 몇 명인지 알려 준다. 그 서버가 깃허브의 요청에 답하지 않아
+# 예약 작업이 숫자만 읽어 오고, 맞는지 따져 적는 일은 여기서 한다.
+def seats(args):
     f = ROOT / "data/assembly.json"
-    x = load(f)
-    today = NOW.date().isoformat()
-    if x["asof"] == today:
-        return
+    x, sure = load(f), "confirmed" in args
+    args = [a for a in args if a != "confirmed"]
     try:
-        total, old = roll(), {p["name"]: p["n"] for p in x["parties"]}
-        new = {k: roll(POLY_NM=k) for k in old}
-        if sum(new.values()) != total or not 200 <= total <= 300:   # 새 정당이 생겼거나 이름이 바뀐 때도 여기에 걸린다
-            WARN.append(f"국회 의석: 아는 정당의 합 {sum(new.values())}과 재적 {total}이 달라 싣지 않음. 새 정당이나 바뀐 이름을 볼 것"); return
-        moved = sum(abs(new[k] - old[k]) for k in old)
-        if moved > 20:   # 합당이나 총선처럼 크게 바뀐 것은 주간 작업이 보도와 맞춰 본 뒤 적는다
-            WARN.append(f"국회 의석: 한꺼번에 {moved}석이 달라져 확인할 때까지 싣지 않음 ({', '.join(f'{k} {n}' for k, n in new.items())})"); return
-        left = [{**p, "n": new[p["name"]]} for p in x["parties"] if new[p["name"]]]
-        x.update(asof=today, total=total, parties=sorted(left, key=lambda p: (p["name"] == "무소속", -p["n"])),
-                 pick=[k for k in x["pick"] if new.get(k)], src=["https://open.assembly.go.kr/"])
-        save(f, x)
-    except Exception as e:
-        WARN.append(f"국회 의석: 받지 못함 ({hide(e)})")
+        total = int(args[0])
+        new = {k.strip(): int(n) for k, n in (a.split("=") for a in args[1:])}
+    except (ValueError, IndexError):
+        raise SystemExit("막힘: 재적 뒤에 정당=의석을 띄어 적는다")
+    old = {p["name"]: p["n"] for p in x["parties"]}
+    if len(new) != len(args) - 1 or set(old) - set(new):
+        raise SystemExit("막힘: 정당이 빠지거나 겹침. 지금 있는 정당은 0석이어도 모두 적는다: " + ", ".join(old))
+    if sum(new.values()) != total or not 200 <= total <= 300:
+        raise SystemExit(f"막힘: 정당별 합 {sum(new.values())}과 재적 {total}이 다르다. 새 정당이나 바뀐 이름이 있는지 본다")
+    moved, fresh_ = sum(abs(n - old.get(k, 0)) for k, n in new.items()), [k for k in new if k not in old]
+    if (moved > 20 or fresh_) and not sure:   # 합당, 총선, 창당처럼 크게 바뀐 것
+        raise SystemExit(f"막힘: {moved}석이 한꺼번에 달라졌거나 새 정당({', '.join(fresh_) or '없음'})이 있다. 보도 두 곳에서 확인한 뒤 끝에 confirmed를 붙인다")
+    color = {p["name"]: p["c"] for p in x["parties"]}
+    spare = [c for c in ("#4d7a4a", "#8c4a6b", "#4a6f8c", "#7d6b3a", "#6f4a3d") if c not in color.values()]
+    for k in fresh_:
+        color[k] = spare.pop(0) if spare else "#747b85"
+    names = sorted((k for k in new if new[k]), key=lambda k: (k == "무소속", -new[k]))
+    x.update(asof=NOW.date().isoformat(), total=total, parties=[{"name": k, "n": new[k], "c": color[k]} for k in names],
+             pick=[k for k in x["pick"] if new.get(k)], src=["https://open.assembly.go.kr/"])
+    f.write_text(json.dumps(x, ensure_ascii=False, indent=2) + "\n", "utf-8")
+    print("적음:", "의석 변동 없음" if not moved else ", ".join(f"{k} {old.get(k, 0)}→{n}" for k, n in new.items() if n != old.get(k, 0)))
 
 
 # ── 여론조사와 의석 검사
@@ -312,10 +306,11 @@ def build(rel):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["seats"]:
+        seats(sys.argv[2:]); sys.exit()
     only = sys.argv[1:] == ["build"]
     if not only:
         collect()
-        seats()
         calendar()
     build(load(ROOT / "data/related.json", {"by": {}, "of": {}}) if only else related())
     if WARN:
