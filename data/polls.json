@@ -1,0 +1,21 @@
+{
+  "name": "전국지표조사(NBS)",
+  "client": "조사기관 자체 조사",
+  "agency": "엠브레인퍼블릭·케이스탯리서치·코리아리서치·한국리서치",
+  "method": "휴대전화 가상번호를 이용한 전화 면접",
+  "notice": "그 밖의 사항은 중앙선거여론조사심의위원회 홈페이지 참조",
+  "polls": [
+    {"from": "2026-11-09", "to": "2026-11-11", "n": 1001, "moe": 3.1, "yes": 44, "no": 47, "dk": 9,
+     "party": {"더불어민주당": 35, "국민의힘": 25}, "none": null,
+     "src": ["https://www.specialtimes.co.kr/news/articleView.html?idxno=490556", "https://www.kado.net/news/articleView.html?idxno=2087452"]},
+    {"from": "2026-11-23", "to": "2026-11-25", "n": 1000, "moe": 3.1, "yes": 43, "no": 45, "dk": 12,
+     "party": {"더불어민주당": 35, "국민의힘": 23, "조국혁신당": 3, "개혁신당": 2, "진보당": 1}, "none": 36,
+     "src": ["https://www.fnnews.com/news/202611261121103230", "https://www.m-economynews.com/news/article.html?no=73615"]},
+    {"from": "2026-12-07", "to": "2026-12-09", "n": 1001, "moe": 3.1, "resp": 19.4, "yes": 43, "no": 48, "dk": 9,
+     "party": {"더불어민주당": 35, "국민의힘": 26, "조국혁신당": 3, "개혁신당": 2, "진보당": 1}, "none": 33,
+     "src": ["https://news.nate.com/view/20261210n15738", "https://www.joongangenews.com/news/articleView.html?idxno=570240"]},
+    {"from": "2026-12-21", "to": "2026-12-23", "n": 1000, "moe": 3.1, "resp": 15.7, "yes": 36, "no": 56, "dk": 9,
+     "party": {"더불어민주당": 30, "국민의힘": 28, "조국혁신당": 4, "개혁신당": 2, "진보당": 1}, "none": 34,
+     "src": ["https://www.sisajournal.com/news/articleView.html?idxno=398727", "https://news.jkn.co.kr/post/1192577"]}
+  ]
+}
