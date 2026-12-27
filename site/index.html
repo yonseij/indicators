@@ -12,4 +12,6 @@
 <nav class="tabs" aria-label="지표 분류"><a href="/metapolitics/"><span class="mp">MetaPolitics</span> 홈</a><a href="#poll">지지율</a><a href="#seat">의석</a><a href="#rate">금리·물가</a><a href="#market">시장</a></nav>
 <main id="app"><p class="wait">지표를 불러오고 있습니다.</p></main>
 <noscript><p class="wait">이 화면은 자바스크립트가 있어야 보입니다.</p></noscript>
-<script src="app.js"></script></body></html>
+<script src="app.js"></script>
+<script>/* 화면이 새로 올라왔으면 저장된 옛 화면을 버리고 다시 연다 */
+fetch(location.pathname,{cache:"reload"}).then(r=>r.ok?r.text():"").then(t=>{const v=x=>(x.match(/app\.(?:css|js)\?v=\w+/g)||[]).sort().join(),n=v(t);if(!n||n===v(document.head.innerHTML+document.body.innerHTML))return;try{if(sessionStorage.getItem("mpi:v")===n)return;sessionStorage.setItem("mpi:v",n)}catch{return}location.reload()}).catch(()=>{})</script></body></html>

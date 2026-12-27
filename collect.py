@@ -7,7 +7,7 @@
 지키는 것: 못 받으면 옛 값과 옛 날짜를 그대로 둔다. 터무니없이 튄 값은 싣지 않는다.
 data/polls.json 과 data/assembly.json 은 사람이나 주간 작업이 적고, 여기서는 검사만 한다.
 """
-import csv, datetime as D, io, json, os, re, shutil, sys, urllib.parse, urllib.request
+import csv, datetime as D, hashlib, io, json, os, re, shutil, sys, urllib.parse, urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -240,6 +240,10 @@ def fresh(H):
 def build(rel):
     shutil.rmtree(OUT, ignore_errors=True)
     shutil.copytree(ROOT / "site", OUT)
+    page = (OUT / "index.html").read_text()   # 파일 내용이 바뀌면 주소도 바뀌어 브라우저가 옛 파일을 쓰지 않는다
+    for f in ("app.css", "app.js"):
+        page = page.replace(f'"{f}"', f'"{f}?v={hashlib.sha256((OUT / f).read_bytes()).hexdigest()[:8]}"')
+    (OUT / "index.html").write_text(page)
     H = {k: load(HIST / f"{k}.json", []) for k in SERIES}
     pub = {k: {f: m[f] for f in ("n", "s", "dp", "u", "t", "src")} | {"pts": H[k]} for k, m in SERIES.items() if H[k]}
     cp = dict(map(tuple, H["cpi"]))
