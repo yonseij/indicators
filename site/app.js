@@ -100,10 +100,13 @@ const SAY = {
   us10: ["미국 정부가 10년 동안 돈을 빌리며 주는 이자의 시장 금리다. 세계 여러 금리의 기준이 된다.", "오르면 세계의 돈이 미국으로 몰리기 쉽고, 다른 나라의 환율과 대출 금리에도 부담이 된다. 미국의 재정과 통화정책을 시장이 어떻게 보는지 읽을 수 있다."],
   brent: ["북해에서 나는 원유의 가격으로, 1배럴에 몇 달러인지를 나타낸다. 세계 원유 거래에서 기준값으로 널리 쓴다.", "오르면 한국처럼 원유를 수입하는 나라의 수입 비용과 물가가 함께 오르기 쉽다. 산유국의 감산이나 중동의 충돌이 먼저 드러난다. 뉴스에 흔히 나오는 값은 선물 가격이라 여기 적힌 현물 가격과 다를 수 있다."],
   wti: ["미국 텍사스 일대에서 나는 원유의 가격으로, 1배럴에 몇 달러인지를 나타낸다.", "미국 안의 수요와 재고를 더 잘 드러낸다. 뉴스에 흔히 나오는 값은 선물 가격이라 여기 적힌 현물 가격과 다를 수 있다."]};
+/* 여기 값은 하루 마감값이다. 장중 시세는 밖의 시세 페이지로 잇는다. 원유는 그쪽이 선물 가격이라 이름에 밝힌다 */
+const INV = "https://kr.investing.com/", LIVE = {kospi: ["indices/kospi"], kosdaq: ["indices/kosdaq"], krw: ["currencies/usd-krw"], ktb3: ["rates-bonds/", "국채 금리 모아 보기"], ktb10: ["rates-bonds/", "국채 금리 모아 보기"], us10: ["rates-bonds/", "국채 금리 모아 보기"], brent: ["commodities/brent-oil", "지금 선물 시세 보기"], wti: ["commodities/crude-oil", "지금 선물 시세 보기"]};
+const live = k => h("a", {class: "live", href: INV + LIVE[k][0], target: "_blank", rel: "noopener"}, LIVE[k][1] || "지금 시세 보기", h("small", {}, "Investing.com"));
 function market() {
   return h("section", {id: "market"}, h("h2", {}, "시장"), h("table", {}, h("thead", {}, h("tr", {}, h("th", {scope: "col"}, "지표"), h("th", {scope: "col"}, "최근"), h("th", {scope: "col"}, "전 거래일 대비"), h("th", {scope: "col", class: "wide"}, "한 달 전 대비"))),
     h("tbody", {}, M.filter(k => A.series[k]?.pts.length > 1).map(k => { const m = A.series[k], z = m.pts.at(-1), y = m.pts.at(-2), o = at(m.pts, ts(z[0]) - 30 * DAY), r = m.u === "%"; return h("tr", {class: "row"}, h("th", {scope: "row"}, h("a", {href: "#" + k}, m.n, h("small", {}, md(z[0]) + (m.t && m.t !== "마감" ? " " + m.t : "")))), h("td", {}, h("b", {}, f(z[1], m.dp) + m.u)), h("td", {}, diff(z[1], y[1], r)), h("td", {class: "wide"}, diff(z[1], o[1], r))); }))),
-    h("p", {class: "fine"}, "이름을 누르면 추이와 설명이 나온다. 쉬는 날이 달라 기준일이 다를 수 있다. 금리는 %포인트로 견준다. 자료: " + [...new Set(M.map(k => A.series[k]?.src).filter(Boolean))].join(", ")));
+    h("p", {class: "fine"}, "이름을 누르면 추이와 설명, 장중 시세로 가는 길이 나온다. 여기 값은 실시간이 아니라 거래일마다 받는 마감값이다. 쉬는 날이 달라 기준일이 다를 수 있다. 금리는 %포인트로 견준다. 자료: " + [...new Set(M.map(k => A.series[k]?.src).filter(Boolean))].join(", ")));
 }
 function detail(k) {
   const m = A.series[k], P = m.pts, z = P.at(-1), y = P.at(-2), r = m.u === "%", last = ts(z[0]), span = last - ts(P[0][0]), pane = h("div");
@@ -111,7 +114,7 @@ function detail(k) {
   const show = d => { for (const b of tabs.children) b.setAttribute("aria-pressed", +b.dataset.d === d); const v = P.filter(p => ts(p[0]) >= last - d * DAY), hi = v.reduce((a, b) => b[1] > a[1] ? b : a), lo = v.reduce((a, b) => b[1] < a[1] ? b : a);
     pane.replaceChildren(chart([{n: m.n, c: "var(--c0)", pts: v}], {dp: m.dp, u: m.u, label: `${m.n} 추이. 최고 ${f(hi[1], m.dp)}, 최저 ${f(lo[1], m.dp)}, 최근 ${f(z[1], m.dp)}`}), h("dl", {class: "stat num"}, [["최고", hi], ["최저", lo]].map(([t, p]) => h("div", {}, h("dt", {}, t), h("dd", {}, f(p[1], m.dp) + m.u, h("small", {}, ymd(p[0]))))), h("div", {}, h("dt", {}, "기간 변동"), h("dd", {}, diff(z[1], v[0][1], r))))); };
   show(opt.at(Math.min(1, opt.length - 1))[1]);
-  return [h("a", {class: "back", href: "#market"}, "← 시장 지표 모두 보기"), h("h1", {style: "padding-top:6px"}, m.n), h("p", {class: "now num"}, h("b", {}, f(z[1], m.dp) + m.u), diff(z[1], y[1], r), h("span", {class: "fine", style: "margin:0"}, `${ymd(z[0])} ${m.t}. 전 거래일과 비교`)), h("div", {class: "duo"}, h("section", {}, tabs, pane, ["kospi", "kosdaq"].includes(k) && h("p", {class: "fine"}, "45일이 지난 값은 주마다 마지막 거래일의 종가로 잇는다.")), h("div", {}, h("section", {}, h("h2", {}, "어떤 지표인가"), SAY[k].map(t => h("p", {class: "say"}, t)), reads(k)))), h("p", {class: "fine"}, "자료: " + m.src)];
+  return [h("a", {class: "back", href: "#market"}, "← 시장 지표 모두 보기"), h("h1", {style: "padding-top:6px"}, m.n), h("p", {class: "now num"}, h("b", {}, f(z[1], m.dp) + m.u), diff(z[1], y[1], r), h("span", {class: "fine", style: "margin:0"}, `${ymd(z[0])} ${m.t}. 전 거래일과 비교`)), live(k), h("div", {class: "duo"}, h("section", {}, tabs, pane, ["kospi", "kosdaq"].includes(k) && h("p", {class: "fine"}, "45일이 지난 값은 주마다 마지막 거래일의 종가로 잇는다.")), h("div", {}, h("section", {}, h("h2", {}, "어떤 지표인가"), SAY[k].map(t => h("p", {class: "say"}, t)), reads(k)))), h("p", {class: "fine"}, "자료: " + m.src)];
 }
 
 /* 탭 밑줄. 스크롤한 자리의 항목으로 미끄러진다. 탭을 누르면 독자가 다시 스크롤할 때까지 누른 항목에 둔다 */

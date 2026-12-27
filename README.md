@@ -6,6 +6,7 @@
 - `data/hist/`: 받은 값. 거래소 지수(KOSPI, KOSDAQ)는 45일이 지나면 주말 종가만 남긴다.
 - `data/polls.json`: 지지율. 전국지표조사(NBS) 하나만 싣는다. 여러 기관의 값을 섞지 않는다.
 - `data/assembly.json`: 국회 의석.
+- `out/status.json`: 편집국의 지표 칸이 읽는 요약. 독자판 저장소의 `metapolitics/make/indicators.py`가 매시간 편집국에 옮긴다.
 - `data/elections.json`: 선거일. 공표 금지 기간을 가리는 데 쓴다. 선거가 새로 정해지면 더한다.
 - 한국은행 인증키는 Settings > Secrets and variables > Actions의 `ECOS_KEY`에 넣는다. 없으면 한국은행이 시험용으로 공개한 키를 쓴다. 유가는 `EIA_KEY`가 있어야 새로 받는다. 유가가 열흘 넘게 묵으면 첫 화면에서는 국고채 10년물이 그 칸을 대신한다.
 

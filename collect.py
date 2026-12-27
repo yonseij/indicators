@@ -250,7 +250,12 @@ def build(rel):
     pub["cpi"]["yoy"] = [[d, round((v / cp[str(int(d) - 100)] - 1) * 100, 1)] for d, v in H["cpi"] if str(int(d) - 100) in cp][-25:]
     strip = [{"k": k, **{f: pub[k][f] for f in ("n", "s", "dp", "u", "t")}, "d": H[k][-1][0], "v": H[k][-1][1], "p": H[k][-2][1]} for k in fresh(H)]
     save(OUT / "strip.json", {"items": strip, "of": rel["of"]})
-    save(OUT / "all.json", {"at": NOW.isoformat(timespec="minutes"), "series": pub, "polls": polls(), "assembly": assembly(), "related": rel["by"]})
+    P, S, cut = polls(), assembly(), (NOW - D.timedelta(10)).strftime("%Y%m%d")
+    save(OUT / "all.json", {"at": NOW.isoformat(timespec="minutes"), "series": pub, "polls": P, "assembly": S, "related": rel["by"]})
+    # 편집국의 지표 칸이 읽는 요약. old는 열흘 넘게 새 값이 없는 시장 지표(가끔 바뀌는 정책금리와 달마다 나오는 물가는 뺀다)
+    save(OUT / "status.json", {"at": NOW.isoformat(timespec="minutes"), "warn": WARN[:12],
+        "items": [{"n": m["n"], "u": m["u"], "dp": m["dp"], "d": H[k][-1][0], "v": H[k][-1][1], "old": not (m.get("step") or m.get("monthly")) and H[k][-1][0] < cut} for k, m in SERIES.items() if H[k]],
+        "poll": {f: P["polls"][-1][f] for f in ("to", "yes", "no")} if P["polls"] else None, "seat": S["asof"]})
     (OUT / ".nojekyll").touch()
 
 
