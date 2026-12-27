@@ -46,7 +46,8 @@ def save(p, x):
 
 
 def get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "MetaPolitics-indicators/1.0"})
+    # 누가 보내는 요청인지 주소까지 밝힌다. 이름만 적으면 에너지정보청이 403으로 거절한다.
+    req = urllib.request.Request(url, headers={"User-Agent": "MetaPolitics-indicators/1.0 (+https://yonseij.github.io/indicators/)"})
     with urllib.request.urlopen(req, timeout=40) as r:
         return r.read().decode("utf-8-sig")
 
@@ -80,9 +81,8 @@ def us(what):
 
 
 def eia(code):
-    # 대괄호를 %5B로 바꿔 보내면 에너지정보청 보안망이 403으로 막는다. 공식 문서처럼 그대로 보낸다.
     q = urllib.parse.urlencode({"api_key": EIA, "frequency": "daily", "data[0]": "value", "facets[series][]": code,
-                                "sort[0][column]": "period", "sort[0][direction]": "desc", "length": 20}, safe="[]")
+                                "sort[0][column]": "period", "sort[0][direction]": "desc", "length": 20})
     d = json.loads(get("https://api.eia.gov/v2/petroleum/pri/spt/data/?" + q))
     return [(r["period"].replace("-", ""), float(r["value"])) for r in d["response"]["data"] if r.get("value") is not None]
 
