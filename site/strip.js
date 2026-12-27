@@ -17,10 +17,11 @@ html[data-theme=dark] .mpi{--mpi-up:#f0897f;--mpi-dn:#7fb6e6}
 .mpi-c[data-w=up]{color:var(--mpi-up)}.mpi-c[data-w=dn]{color:var(--mpi-dn)}.mpi [data-s]{display:none}
 .mpi a:hover .mpi-n{color:var(--ink)}.mpi a:focus-visible,.mpi-more a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 /* 휴대폰: 한 번에 하나씩, 아래에서 올라와 위로 나간다 */
-@container(max-width:619px){.mpi-g{display:block;position:relative;height:46px;overflow:hidden}
+@container(max-width:619px){.mpi-g{display:block;position:relative;height:50px;margin-bottom:-12px;overflow:hidden}
 .mpi a{position:absolute;inset:0;grid-template-columns:78px auto 1fr;column-gap:9px;padding:0;transform:translateY(100%);visibility:hidden}
 .mpi a[data-at]{transition:transform .6s cubic-bezier(.3,.7,.2,1),visibility 0s;visibility:visible}.mpi a[data-at=now]{transform:none}.mpi a[data-at=out]{transform:translateY(-100%);visibility:hidden;transition:transform .6s cubic-bezier(.3,.7,.2,1),visibility 0s .6s}
-.mpi :is(.mpi-n,.mpi-v,.mpi-c,.mpi-t){order:0;grid-column:auto;line-height:46px}.mpi-n{font-size:13.5px}.mpi-v{font-size:17px}.mpi-c{font-size:13.5px}.mpi-t{font-size:12px;justify-self:end;grid-column:auto}.mpi a{grid-template-columns:78px auto auto 1fr}
+.mpi a{grid-template-columns:76px auto auto 1fr;align-items:center}
+.mpi :is(.mpi-n,.mpi-v,.mpi-c,.mpi-t){order:0;grid-column:auto;font-size:13px;line-height:20px}.mpi .mpi-v{font-size:15px;font-weight:600;letter-spacing:-.012em}.mpi .mpi-t{font-size:12px;justify-self:end}
 .mpi a:focus-visible{outline-offset:-2px}}
 @container(max-width:305px){.mpi a{column-gap:7px}.mpi-t [data-l]{display:none}.mpi-t [data-s]{display:inline}}
 @media(prefers-reduced-motion:reduce){.mpi a[data-at]{transition:none!important}}
