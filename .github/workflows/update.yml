@@ -1,7 +1,8 @@
 name: 지표 갱신
 on:
-  schedule:            # 한국시간 07:23, 12:23, 18:23
+  schedule:            # 한국시간 07:23, 12:23, 16:53, 18:23, 21:53. 깃허브가 한 번 건너뛰어도 다음 차례가 메운다
     - cron: "23 3,9,22 * * *"
+    - cron: "53 7,12 * * *"
   push:
     branches: [main]
   workflow_dispatch:

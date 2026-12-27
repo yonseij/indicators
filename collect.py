@@ -5,9 +5,10 @@
   python3 collect.py build    받지 않고 out/ 만 만든다
 
 지키는 것: 못 받으면 옛 값과 옛 날짜를 그대로 둔다. 터무니없이 튄 값은 싣지 않는다.
-data/polls.json 과 data/assembly.json 은 사람이나 주간 작업이 적고, 여기서는 검사만 한다.
+의석(data/assembly.json)은 하루 한 번 국회 명부에서 센다.
+지지율(data/polls.json)과 선거일은 주간 작업이 적고, 여기서는 검사만 한다.
 """
-import csv, datetime as D, hashlib, io, json, os, re, shutil, sys, urllib.parse, urllib.request
+import csv, datetime as D, hashlib, io, json, os, re, shutil, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -48,8 +49,17 @@ def save(p, x):
 def get(url):
     # 누가 보내는 요청인지 주소까지 밝힌다. 이름만 적으면 에너지정보청이 403으로 거절한다.
     req = urllib.request.Request(url, headers={"User-Agent": "MetaPolitics-indicators/1.0 (+https://yonseij.github.io/indicators/)"})
-    with urllib.request.urlopen(req, timeout=40) as r:
-        return r.read().decode("utf-8-sig")
+    for n in range(3):   # 잠깐 끊긴 것이면 조금 쉬었다 다시 받는다. 거절(4xx)은 되풀이하지 않는다
+        try:
+            with urllib.request.urlopen(req, timeout=40) as r:
+                return r.read().decode("utf-8-sig")
+        except urllib.error.HTTPError as e:
+            if n == 2 or e.code < 500 and e.code != 429:
+                raise
+        except (OSError, EOFError):
+            if n == 2:
+                raise
+        time.sleep(5 * (n + 1))
 
 
 def ecos(code, monthly, step):
@@ -145,6 +155,42 @@ def collect():
             WARN.append(f"{m['n']}: 받지 못함 ({hide(e)}{why(e)})")
 
 
+# ── 의석: 열린국회정보의 국회의원 명부에서 정당마다 몇 명인지 센다. 인증키가 없으면 몇 쪽을 달라고 해도 첫 다섯 명만 주지만, 조건에 맞는 사람 수는 온전히 알려 준다
+ROLL = "nwvrqwxyaytdsfvhu"
+
+
+def roll(**q):
+    q = urllib.parse.urlencode({"Type": "json", "pIndex": 1, "pSize": 1, **q})
+    d = json.loads(get(f"https://open.assembly.go.kr/portal/openapi/{ROLL}?{q}"))
+    if (d.get("RESULT") or {}).get("CODE") == "INFO-200":   # 해당하는 사람이 없음
+        return 0
+    if ROLL not in d:
+        raise ValueError(str(d)[:120])
+    return int(d[ROLL][0]["head"][0]["list_total_count"])
+
+
+def seats():
+    f = ROOT / "data/assembly.json"
+    x = load(f)
+    today = NOW.date().isoformat()
+    if x["asof"] == today:
+        return
+    try:
+        total, old = roll(), {p["name"]: p["n"] for p in x["parties"]}
+        new = {k: roll(POLY_NM=k) for k in old}
+        if sum(new.values()) != total or not 200 <= total <= 300:   # 새 정당이 생겼거나 이름이 바뀐 때도 여기에 걸린다
+            WARN.append(f"국회 의석: 아는 정당의 합 {sum(new.values())}과 재적 {total}이 달라 싣지 않음. 새 정당이나 바뀐 이름을 볼 것"); return
+        moved = sum(abs(new[k] - old[k]) for k in old)
+        if moved > 20:   # 합당이나 총선처럼 크게 바뀐 것은 주간 작업이 보도와 맞춰 본 뒤 적는다
+            WARN.append(f"국회 의석: 한꺼번에 {moved}석이 달라져 확인할 때까지 싣지 않음 ({', '.join(f'{k} {n}' for k, n in new.items())})"); return
+        left = [{**p, "n": new[p["name"]]} for p in x["parties"] if new[p["name"]]]
+        x.update(asof=today, total=total, parties=sorted(left, key=lambda p: (p["name"] == "무소속", -p["n"])),
+                 pick=[k for k in x["pick"] if new.get(k)], src=["https://open.assembly.go.kr/"])
+        save(f, x)
+    except Exception as e:
+        WARN.append(f"국회 의석: 받지 못함 ({hide(e)})")
+
+
 # ── 여론조사와 의석 검사
 def day(s):
     return D.date.fromisoformat(s)
@@ -181,6 +227,12 @@ def polls():
             WARN.append(f"여론조사 {p['from']}~{p['to']}: 공표 금지 기간이라 투표 마감까지 싣지 않음"); continue
         ok.append(p)
     return {**x, "polls": ok, "elections": load(ROOT / "data/elections.json")}
+
+
+def calendar():
+    """공표 금지 기간을 가리는 선거일이 앞으로 열 달 안에 바닥나면 알린다."""
+    if max(day(e["date"]) for e in load(ROOT / "data/elections.json")) < NOW.date() + D.timedelta(300):
+        WARN.append("선거일: elections.json에 열 달 뒤의 선거가 없음. 다음 선거를 더할 것")
 
 
 def assembly():
@@ -263,6 +315,8 @@ if __name__ == "__main__":
     only = sys.argv[1:] == ["build"]
     if not only:
         collect()
+        seats()
+        calendar()
     build(load(ROOT / "data/related.json", {"by": {}, "of": {}}) if only else related())
     if WARN:
         (OUT / "warn.txt").write_text("\n".join(WARN) + "\n", "utf-8")
