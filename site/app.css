@@ -1,3 +1,4 @@
+@font-face{font-family:"MetaPolitics Sans";src:url(/metapolitics/fonts/MetaPoliticsSans-SemiBold.woff2) format("woff2");font-weight:600;font-display:block}
 :root{--ink:#171b22;--copy:#474d56;--gray:#69707b;--line:#e5e7e9;--grid:#dfe7ec;--tick:#5b6f7e;--paper:#fff;--soft:#eceff1;--blue:#17618c;--c0:#1470a8;--c1:#c2571f;--up:#b0413a;--dn:#2a659c;--ok:#1d6b45;--gut:clamp(20px,5.2vw,40px)}
 html[data-theme=dark]{--ink:#f0f1f3;--copy:#c3c9d0;--gray:#a0a8b1;--line:#33393e;--grid:#2c3a44;--tick:#a5b4be;--paper:#131619;--soft:#262c31;--blue:#7dbdea;--c0:#4aa3dc;--c1:#e08a57;--up:#f0897f;--dn:#7fb6e6;--ok:#79c79f;color-scheme:dark}
 *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:64px}
@@ -7,6 +8,9 @@ a{color:inherit;text-decoration:none}a:hover{color:var(--blue)}button{font:inher
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .top,.tabs,main{max-width:1120px;margin:0 auto;padding-inline:var(--gut)}main{padding-bottom:72px}
 .top{display:flex;justify-content:center;align-items:center;height:88px}.top a,.top img{display:block}.on-dark{display:none!important}html[data-theme=dark] .on-light{display:none!important}html[data-theme=dark] .on-dark{display:block!important}
+/* 제호 그림 안의 글자 크기는 폭의 1000/6963이다. INDEX를 같은 글꼴, 같은 크기, 같은 밑줄에 맞춘다 */
+.top{--w:232px}.top img{width:var(--w);height:auto}.top .index{position:relative;top:calc(var(--w)*.0145);margin-left:calc(var(--w)*.042);font:600 calc(var(--w)*.14362)/calc(var(--w)*.15094) "MetaPolitics Sans",sans-serif;letter-spacing:.02em;color:var(--blue)}
+.tabs .mp{font-family:"MetaPolitics Sans","Pretendard Variable",sans-serif;font-weight:600;letter-spacing:-.005em;margin-right:.28em}
 .tabs{position:sticky;top:0;z-index:2;background:var(--paper);display:flex;gap:clamp(16px,2.6vw,31px);font-weight:510;color:var(--copy);white-space:nowrap}
 .tabs:after{content:"";position:absolute;inset:auto var(--gut) 0;border-bottom:1px solid var(--line)}
 .tabs a{display:flex;align-items:center;height:50px}.tabs a[aria-current]{color:var(--ink);font-weight:660;box-shadow:inset 0 -2px var(--ink);z-index:1}
@@ -32,4 +36,4 @@ h2{font-size:20px;line-height:1.35;font-weight:660;letter-spacing:-.03em;margin-
 .back{display:inline-flex;align-items:center;min-height:44px;margin-top:14px;color:var(--blue);font-weight:550}.now{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-top:8px}.now b{font-size:36px;line-height:1.2;font-weight:660;letter-spacing:-.03em}
 .spans{display:flex;border-bottom:1px solid var(--line);margin-bottom:16px}.spans button{flex:0 1 120px;height:44px;color:var(--gray);font-weight:500}.spans [aria-pressed=true]{color:var(--ink);font-weight:650;box-shadow:inset 0 -2px var(--ink)}
 .stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px;max-width:560px}.stat dt,.stat small{font-size:13px;color:var(--gray)}.stat dd{font-size:18px;font-weight:620;line-height:1.4}.stat small{display:block;font-weight:400}.say{color:var(--copy);max-width:40em}.say+.say{margin-top:10px}
-@media(max-width:760px){.top{height:66px}.top img{width:186px;height:auto}.duo{grid-template-columns:minmax(0,1fr);row-gap:28px}.duo>div>section{margin-top:10px}.tabs{justify-content:space-between;gap:10px;font-size:14.5px}.tabs a{height:46px}html{scroll-padding-top:58px}.wide{display:none}section{margin-top:36px}th,td{padding-left:8px}}
+@media(max-width:760px){.top{height:66px;--w:186px}.duo{grid-template-columns:minmax(0,1fr);row-gap:28px}.duo>div>section{margin-top:10px}.tabs{justify-content:space-between;gap:10px;font-size:14.5px}.tabs a{height:46px}html{scroll-padding-top:58px}.wide{display:none}section{margin-top:36px}th,td{padding-left:8px}}
