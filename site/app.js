@@ -114,11 +114,29 @@ function detail(k) {
   return [h("a", {class: "back", href: "#market"}, "← 시장 지표 모두 보기"), h("h1", {style: "padding-top:6px"}, m.n), h("p", {class: "now num"}, h("b", {}, f(z[1], m.dp) + m.u), diff(z[1], y[1], r), h("span", {class: "fine", style: "margin:0"}, `${ymd(z[0])} ${m.t}. 전 거래일과 비교`)), h("div", {class: "duo"}, h("section", {}, tabs, pane, ["kospi", "kosdaq"].includes(k) && h("p", {class: "fine"}, "45일이 지난 값은 주마다 마지막 거래일의 종가로 잇는다.")), h("div", {}, h("section", {}, h("h2", {}, "어떤 지표인가"), SAY[k].map(t => h("p", {class: "say"}, t)), reads(k)))), h("p", {class: "fine"}, "자료: " + m.src)];
 }
 
+/* 탭 밑줄. 스크롤한 자리의 항목으로 미끄러진다. 탭을 누르면 독자가 다시 스크롤할 때까지 누른 항목에 둔다 */
+const nav = document.querySelector(".tabs"), ink = nav.querySelector(".ink"), tabs = [...nav.querySelectorAll("a[data-t]")];
+let pin = "", held = false, due = 0;
+function spy() {
+  due = 0;
+  const S = tabs.map(t => [t, document.getElementById(t.hash.slice(1))]).filter(x => x[1]), line = nav.offsetHeight + (innerHeight - nav.offsetHeight) * .3;
+  let on = tabs.find(t => t.hash === "#" + pin);
+  if (S.length && !(on && held)) { on = S[0][0]; for (const [t, e] of S) if (e.getBoundingClientRect().top <= line) on = t; if (scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 2) on = S.at(-1)[0]; }
+  if (!on) return;
+  for (const t of tabs) t === on ? t.setAttribute("aria-current", "true") : t.removeAttribute("aria-current");
+  const w = on.offsetWidth, go = ink.style.width !== ""; ink.style.width = w + "px"; ink.style.transform = `translateX(${on.offsetLeft}px)`;
+  if (!go) requestAnimationFrame(() => ink.classList.add("go"));
+}
+const soon = () => { due ||= requestAnimationFrame(spy); }, free = () => { held = false; };
+nav.addEventListener("click", e => { const t = e.target.closest("a[data-t]"); if (t) { pin = t.hash.slice(1); held = true; soon(); } });
+addEventListener("scroll", soon, {passive: true}); addEventListener("resize", soon); document.fonts?.ready.then(soon);
+for (const n of ["wheel", "touchmove", "keydown", "pointerdown"]) addEventListener(n, e => { if (e.type === "wheel" || e.type === "touchmove" || !nav.contains(e.target)) free(); }, {passive: true});
+
 function draw() {
   const k = decodeURIComponent(location.hash.slice(1)), one = M.includes(k) && A.series[k]?.pts.length > 1;
   if (one) { $.replaceChildren(...detail(k)); scrollTo(0, 0); document.title = A.series[k].n + " · MetaPolitics 지표"; }
   else { if (!$.querySelector("#market")) $.replaceChildren(h("h1", {}, "지표"), h("p", {class: "lead"}, "기사에 나오는 숫자가 지금 어디쯤인지, 그 숫자가 무엇을 뜻하는지 함께 본다."), ...[poll(), seat(), rate(), market()].filter(Boolean)); document.title = "지표 · MetaPolitics"; if (k) requestAnimationFrame(() => document.getElementById(k)?.scrollIntoView()); }
-  for (const a of document.querySelectorAll(".tabs a")) a.getAttribute("href") === "#" + (one ? "market" : k) ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current");
+  pin = one ? "market" : k; spy();
 }
 fetch("all.json", {cache: "no-cache"}).then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => { A = d; draw(); addEventListener("hashchange", draw); let w = innerWidth < 760; addEventListener("resize", () => { if (w !== innerWidth < 760) { w = !w; $.replaceChildren(); draw(); } }); }).catch(() => { $.replaceChildren(h("p", {class: "wait"}, "지표를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.")); });
 })();
