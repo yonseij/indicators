@@ -80,8 +80,9 @@ def us(what):
 
 
 def eia(code):
+    # 대괄호를 %5B로 바꿔 보내면 에너지정보청 보안망이 403으로 막는다. 공식 문서처럼 그대로 보낸다.
     q = urllib.parse.urlencode({"api_key": EIA, "frequency": "daily", "data[0]": "value", "facets[series][]": code,
-                                "sort[0][column]": "period", "sort[0][direction]": "desc", "length": 20})
+                                "sort[0][column]": "period", "sort[0][direction]": "desc", "length": 20}, safe="[]")
     d = json.loads(get("https://api.eia.gov/v2/petroleum/pri/spt/data/?" + q))
     return [(r["period"].replace("-", ""), float(r["value"])) for r in d["response"]["data"] if r.get("value") is not None]
 
