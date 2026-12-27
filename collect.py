@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parent
 HIST, OUT = ROOT / "data/hist", ROOT / "out"
 KST = D.timezone(D.timedelta(hours=9))
 NOW = D.datetime.now(KST)
-EIA = os.environ.get("EIA_KEY") or ""
-KEY = os.environ.get("ECOS_KEY") or "sample"   # sample은 한 번에 열 줄까지만 준다
+EIA = (os.environ.get("EIA_KEY") or "").strip()
+KEY = (os.environ.get("ECOS_KEY") or "").strip() or "sample"   # sample은 한 번에 열 줄까지만 준다
 WARN = []
 
 # 이름, 짧은 이름, 소수 자리, 단위, 기준, 출처, 하루에 이만큼 넘게 바뀌면 의심(비율이나 %p)
@@ -122,6 +122,18 @@ def hide(e):
     return t
 
 
+def why(e):
+    """거절당했을 때 상대가 알려 준 오류 이름만 붙인다. 응답 전문은 기록에 남기지 않는다."""
+    if not isinstance(e, urllib.error.HTTPError):
+        return ""
+    try:
+        c = re.search(r"API_KEY_[A-Z]+|OVER_RATE_LIMIT", e.read(2000).decode("utf-8", "replace"))
+    except Exception:
+        return ""
+    shape = "" if re.fullmatch(r"[A-Za-z0-9]{40}", EIA) else ", EIA_KEY가 보통 키 모양(영문·숫자 40자)이 아님"
+    return f", {c[0]}{shape}" if c else ""
+
+
 def collect():
     for k, m in SERIES.items():
         if "eia" in m and not EIA:
@@ -129,7 +141,7 @@ def collect():
         try:
             merge(k, m, ecos(m["ecos"], m.get("monthly"), m.get("step")) if "ecos" in m else us(m["us"]) if "us" in m else eia(m["eia"]))
         except Exception as e:
-            WARN.append(f"{m['n']}: 받지 못함 ({hide(e)})")
+            WARN.append(f"{m['n']}: 받지 못함 ({hide(e)}{why(e)})")
 
 
 # ── 여론조사와 의석 검사
