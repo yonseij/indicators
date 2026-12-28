@@ -83,13 +83,9 @@ html[data-theme=dark] .mpi{--mpi-up:#f0897f;--mpi-dn:#7fb6e6}
     dispatchEvent(new Event("resize"));   // 고른 메뉴 밑의 줄이 새 자리를 다시 재게 한다
   }
   async function start() {
-    const r = await fetch(BASE + "strip.json", {cache: "no-cache"});
-    if (!r.ok) return;
-    const {items, of} = await r.json();
-    if (!Array.isArray(items) || items.length !== 4) return;
-    let due = 0;
+    let items, of, was = "", due = 0;
     const paint = () => {
-      due = 0;
+      due = 0; if (!items) return;
       const paper = document.querySelector("#root .paper"); if (!paper) return;
       const menu = paper.querySelector(":scope > .mp-menu-row"), had = paper.querySelector(":scope > .mpi");
       if (paper.dataset.mode === "today" && menu) { if (!had) menu.after(row(items)); else if (menu.nextElementSibling !== had) menu.after(had); }
@@ -100,7 +96,18 @@ html[data-theme=dark] .mpi{--mpi-up:#f0897f;--mpi-dn:#7fb6e6}
     };
     const soon = () => { due ||= requestAnimationFrame(paint); };
     new MutationObserver(soon).observe(document.getElementById("root"), {childList: true, subtree: true, attributes: true, attributeFilter: ["data-mode"]});
-    addEventListener("hashchange", soon); paint();
+    addEventListener("hashchange", soon);
+    /* 처음 열 때, 그리고 독자가 당기거나 제호를 눌러 새로고침할 때(mp-pull) 값을 받는다. 달라졌을 때만 다시 그린다 */
+    const load = async () => {
+      const r = await fetch(BASE + "strip.json", {cache: "no-cache"}); if (!r.ok) return;
+      const t = await r.text(); if (t === was) return;
+      const j = JSON.parse(t); if (!Array.isArray(j.items) || j.items.length !== 4) return;
+      was = t; ({items, of} = j);
+      for (const e of document.querySelectorAll("#root .mpi, #root .mpi-more")) e.remove();
+      paint();
+    };
+    addEventListener("mp-pull", () => { load().catch(() => {}); });
+    await load();
   }
   document.head.append(el("style", "", css));
   new MutationObserver(tab).observe(document.getElementById("root"), {childList: true, subtree: true}); tab();
