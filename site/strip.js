@@ -74,13 +74,13 @@ html[data-theme=dark] .mpi{--mpi-up:#f0897f;--mpi-dn:#7fb6e6}
     const c = getComputedStyle(by); for (const a of all) for (const k of ["fontSize", "fontWeight", "minHeight", "minWidth", "paddingInline"]) a.style[k] = c[k];
   }
   addEventListener("resize", match);
-  /* 메뉴의 동향과 PRISM 사이에 지표를, PRISM 뒤에 인물을 넣는다. 메뉴가 다시 그려져도 그때마다 제자리에 둔다 */
+  /* 메뉴의 PRISM 뒤에 지표와 인물을 차례로 넣는다. 메뉴가 다시 그려져도 그때마다 제자리에 둔다 */
   function tab() {
-    const bar = document.querySelector("#root .mp-sections"), next = bar?.querySelector(".mp-prism-tab");
-    if (!next || next.previousElementSibling?.classList.contains("mpi-tab") && next.nextElementSibling?.classList.contains("mpi-who")) return;
+    const bar = document.querySelector("#root .mp-sections"), prism = bar?.querySelector(".mp-prism-tab"); if (!prism) return;
     const a = bar.querySelector(".mpi-tab:not(.mpi-who)") || el("a", "mpi-tab", el("span", "", "지표"));
     const w = bar.querySelector(".mpi-who") || el("a", "mpi-tab mpi-who", el("span", "", "인물"));
-    a.href = BASE; w.href = "/profile/"; next.before(a); next.after(w); match();
+    if (prism.nextElementSibling === a && a.nextElementSibling === w) return;
+    a.href = BASE; w.href = "/profile/"; prism.after(a, w); match();
     dispatchEvent(new Event("resize"));   // 고른 메뉴 밑의 줄이 새 자리를 다시 재게 한다
   }
   async function start() {
