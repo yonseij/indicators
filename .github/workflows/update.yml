@@ -3,6 +3,8 @@ on:
   schedule:            # 한국시간 07:23, 12:23, 16:53, 18:23, 21:53. 깃허브가 한 번 건너뛰어도 다음 차례가 메운다
     - cron: "23 3,9,22 * * *"
     - cron: "53 7,12 * * *"
+    # 평일 16:08부터 21:48까지 20분마다. 코스피·코스닥 새 종가가 올라왔을 때만 갱신하고, 아니면 바로 끝난다
+    - cron: "8,28,48 7-12 * * 1-5"
   push:
     branches: [main]
   workflow_dispatch:
@@ -20,27 +22,42 @@ jobs:
       contents: write
     outputs:
       warn: ${{ steps.warn.outputs.warn }}
+      go: ${{ steps.look.outputs.go }}
     steps:
       - uses: actions/checkout@v4
+      - id: look
+        name: 갱신할 차례인지 보기
+        env:
+          ECOS_KEY: ${{ secrets.ECOS_KEY }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          go=1
+          if [ "$SCHEDULE" = "8,28,48 7-12 * * 1-5" ]; then go=$(python3 collect.py fresh); fi
+          echo "새 값 받기: $go"
+          echo "go=$go" >> "$GITHUB_OUTPUT"
       - name: 새 값 받기
+        if: steps.look.outputs.go == '1'
         env:
           ECOS_KEY: ${{ secrets.ECOS_KEY }}
           EIA_KEY: ${{ secrets.EIA_KEY }}
         run: python3 collect.py
       - name: 받은 값 남기기
+        if: steps.look.outputs.go == '1'
         run: |
           git config user.name "MetaPolitics"
           git config user.email "yonseij@users.noreply.github.com"
           git add data
           git diff --cached --quiet || (git commit -q -m "지표 갱신 $(TZ=Asia/Seoul date '+%m-%d %H:%M')" && git pull --rebase -q origin main && git push -q origin HEAD:main)
       - id: warn
+        if: steps.look.outputs.go == '1'
         run: if [ -f out/warn.txt ]; then cat out/warn.txt; rm out/warn.txt; echo "warn=1" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/upload-pages-artifact@v3
+        if: steps.look.outputs.go == '1'
         with:
           path: out
   deploy:
     needs: collect
-    if: ${{ !github.event.repository.private }}
+    if: ${{ needs.collect.outputs.go == '1' && !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

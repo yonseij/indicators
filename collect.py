@@ -3,6 +3,7 @@
 
   python3 collect.py          새 값을 받고 out/ 을 만든다
   python3 collect.py build    받지 않고 out/ 만 만든다
+  python3 collect.py fresh    거래소 지수의 새 종가가 올라왔으면 1, 아니면 0을 찍는다
   python3 collect.py seats 299 더불어민주당=161 국민의힘=109 …    국회 명부에서 읽은 의석을 검산해 적는다
 
 지키는 것: 못 받으면 옛 값과 옛 날짜를 그대로 둔다. 터무니없이 튄 값은 싣지 않는다.
@@ -153,6 +154,18 @@ def collect():
             merge(k, m, ecos(m["ecos"], m.get("monthly"), m.get("step")) if "ecos" in m else us(m["us"]) if "us" in m else eia(m["eia"]))
         except Exception as e:
             WARN.append(f"{m['n']}: 받지 못함 ({hide(e)}{why(e)})")
+
+
+def posted():
+    """평일 저녁의 잦은 차례가 묻는다. 한국은행이 거래소 지수의 새 종가를 올렸을 때만 전체를 갱신한다.
+    조회가 안 되면 0으로 넘긴다. 정말 막혔으면 정해진 차례의 수집이 알린다."""
+    for k in sorted(WEEKLY):
+        try:
+            if max(d for d, _ in ecos(SERIES[k]["ecos"], False, False)) > load(HIST / f"{k}.json")[-1][0]:
+                return 1
+        except Exception as e:
+            print(f"{SERIES[k]['n']}: 조회하지 못함 ({hide(e)})", file=sys.stderr)
+    return 0
 
 
 # ── 의석: 열린국회정보의 의원 명부는 정당 이름으로 거르면 몇 명인지 알려 준다. 그 서버가 깃허브의 요청에 답하지 않아
@@ -308,6 +321,8 @@ def build(rel):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["seats"]:
         seats(sys.argv[2:]); sys.exit()
+    if sys.argv[1:] == ["fresh"]:
+        print(posted()); sys.exit()
     only = sys.argv[1:] == ["build"]
     if not only:
         collect()
