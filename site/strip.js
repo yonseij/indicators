@@ -70,16 +70,17 @@ html[data-theme=dark] .mpi{--mpi-up:#f0897f;--mpi-dn:#7fb6e6}
   }
   /* 이웃한 메뉴의 글자 크기와 굵기를 화면 폭마다 그대로 따른다 */
   function match() {
-    const a = document.querySelector("#root .mpi-tab"), by = a?.parentElement.querySelector("button:not([aria-current]):not(.mp-prism-tab)"); if (!by) return;
-    const c = getComputedStyle(by); for (const k of ["fontSize", "fontWeight", "minHeight", "minWidth", "paddingInline"]) a.style[k] = c[k];
+    const all = document.querySelectorAll("#root .mpi-tab"), by = all[0]?.parentElement.querySelector("button:not([aria-current]):not(.mp-prism-tab)"); if (!by) return;
+    const c = getComputedStyle(by); for (const a of all) for (const k of ["fontSize", "fontWeight", "minHeight", "minWidth", "paddingInline"]) a.style[k] = c[k];
   }
   addEventListener("resize", match);
-  /* 메뉴의 동향과 PRISM 사이에 지표를 넣는다. 메뉴가 다시 그려져도 그때마다 제자리에 둔다 */
+  /* 메뉴의 동향과 PRISM 사이에 지표를, PRISM 뒤에 인물을 넣는다. 메뉴가 다시 그려져도 그때마다 제자리에 둔다 */
   function tab() {
     const bar = document.querySelector("#root .mp-sections"), next = bar?.querySelector(".mp-prism-tab");
-    if (!next || next.previousElementSibling?.classList.contains("mpi-tab")) return;
-    const a = bar.querySelector(".mpi-tab") || el("a", "mpi-tab", el("span", "", "지표"));
-    a.href = BASE; next.before(a); match();
+    if (!next || next.previousElementSibling?.classList.contains("mpi-tab") && next.nextElementSibling?.classList.contains("mpi-who")) return;
+    const a = bar.querySelector(".mpi-tab:not(.mpi-who)") || el("a", "mpi-tab", el("span", "", "지표"));
+    const w = bar.querySelector(".mpi-who") || el("a", "mpi-tab mpi-who", el("span", "", "인물"));
+    a.href = BASE; w.href = "/profile/"; next.before(a); next.after(w); match();
     dispatchEvent(new Event("resize"));   // 고른 메뉴 밑의 줄이 새 자리를 다시 재게 한다
   }
   async function start() {
