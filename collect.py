@@ -3,7 +3,10 @@
 
   python3 collect.py          새 값을 받고 out/ 을 만든다
   python3 collect.py build    받지 않고 out/ 만 만든다
-  python3 collect.py fresh    거래소 지수의 새 종가가 올라왔으면 1, 아니면 0을 찍는다
+  python3 collect.py due      지금 언론 보도에서 옮길 것을 알려 준다(유가, 연준, 지수, 한은)
+  python3 collect.py close 20261228 kospi=5139.09/-107.34 kosdaq=737.70/+0.47 <보도 주소> <보도 주소>    종가/전일 대비
+  python3 collect.py oil 20261224 brent=90.80/+0.15/+0.17% wti=80.93/-0.36/-0.44% <보도 주소> <보도 주소>    선물 마감가/전일 대비/등락률
+  python3 collect.py rate 20270114 bok=3.50 <보도 주소> <보도 주소>    결정일에 정해진 기준금리(연준은 fed=상단)
   python3 collect.py seats 299 더불어민주당=161 국민의힘=109 …    국회 명부에서 읽은 의석을 검산해 적는다
 
 지키는 것: 못 받으면 옛 값과 옛 날짜를 그대로 둔다. 터무니없이 튄 값은 싣지 않는다.
@@ -98,6 +101,129 @@ def eia(code):
     return [(r["period"].replace("-", ""), float(r["value"])) for r in d["response"]["data"] if r.get("value") is not None]
 
 
+PRESS = ROOT / "data/press.json"   # 원자료가 나오기 전에 언론 보도에서 옮긴 값. {지표: {날짜: [주소, 주소]}}
+FUT = ROOT / "data/futures.json"   # 언론 보도에서 옮긴 유가 선물 마감가
+
+
+def confirm(k, new):
+    """원자료에 그날 값이 올라왔으면 언론 보도에서 옮겼다는 표시를 지운다. 값이 다르면 merge가 원자료 값으로 고친다."""
+    x = load(PRESS, {})
+    left = {d: u for d, u in x.get(k, {}).items() if d not in dict(new)}
+    if left != x.get(k, {}):
+        x[k] = left
+        save(PRESS, {a: b for a, b in x.items() if b})
+
+
+def two(args):
+    """보도 주소를 떼어 내고, 서로 다른 매체 두 곳인지 본다."""
+    urls = [a for a in args if a.startswith("https://")]
+    if len({urllib.parse.urlsplit(u).hostname for u in urls}) < 2:
+        raise SystemExit("막힘: 서로 다른 매체의 보도 주소가 둘 있어야 한다")
+    return urls, [a for a in args if a not in urls]
+
+
+def read(args, want, n):
+    """20261228 kospi=5139.09/-107.34 … 꼴을 읽는다."""
+    try:
+        d = D.datetime.strptime(args[0], "%Y%m%d")
+        got = {k: tuple(float(x.replace(",", "").rstrip("%")) for x in v.split("/")) for k, v in (a.split("=") for a in args[1:])}
+        assert set(got) == set(want) and all(len(v) == n for v in got.values())
+    except (ValueError, IndexError, AssertionError):
+        raise SystemExit("막힘: 적는 꼴이 다르다. 파일 맨 위의 보기를 본다")
+    if d.weekday() > 4 or d.date() > NOW.date():
+        raise SystemExit("막힘: 주말이거나 아직 오지 않은 날이다")
+    return d.strftime("%Y%m%d"), got
+
+
+def mark(ks, d, urls):
+    x = load(PRESS, {})
+    for k in ks:
+        x.setdefault(k, {})[d] = urls
+    save(PRESS, x)
+
+
+def close(args):
+    """한국은행은 거래소 지수를 그날 올리지 않는다. 서로 다른 보도 두 곳에서 같게 읽은 종가를 먼저 싣는다."""
+    urls, args = two(args)
+    d, got = read(args, WEEKLY, 2)
+    if d == NOW.strftime("%Y%m%d") and NOW.strftime("%H%M") < "1530":
+        raise SystemExit("막힘: 아직 장이 끝나지 않았다")
+    H = {k: load(HIST / f"{k}.json") for k in got}
+    todo = [k for k in sorted(got) if H[k][-1][0] < d]
+    for k in todo:   # 종가에서 전일 대비를 빼면 갖고 있는 앞 거래일 종가가 나와야 한다. 숫자를 잘못 읽었거나 하루가 비면 여기서 걸린다
+        v, c = got[k]
+        if abs(v - c - H[k][-1][1]) > .021:
+            raise SystemExit(f"막힘: {SERIES[k]['n']} {v}에서 전일 대비 {c}를 빼면 {v - c:.2f}인데 갖고 있는 {H[k][-1][0]} 종가는 {H[k][-1][1]}이다")
+    for k in todo:
+        save(HIST / f"{k}.json", H[k] + [[d, got[k][0]]])
+    if todo:
+        mark(todo, d, urls)
+    print("적음: " + ", ".join(f"{SERIES[k]['n']} {d} {got[k][0]}" for k in todo) if todo else "이미 있음")
+
+
+def oil(args):
+    """에너지정보청의 현물 가격은 며칠씩 늦는다. 보도에 나오는 선물 마감가를 따로 적어 맨 위 숫자로 보인다. 현물 기록과 섞지 않는다."""
+    urls, args = two(args)
+    d, got = read(args, ("brent", "wti"), 3)
+    x = load(FUT, {})
+    for k, (v, c, r) in got.items():
+        spot = load(HIST / f"{k}.json")[-1][1]
+        if abs(c / (v - c) * 100 - r) > .06:
+            raise SystemExit(f"막힘: {SERIES[k]['n']} {v}, 전일 대비 {c}이면 {c / (v - c) * 100:.2f}%인데 {r}%로 적혔다")
+        if abs(v - spot) > SERIES[k]["jump"] * spot:
+            raise SystemExit(f"막힘: {SERIES[k]['n']} {v}는 마지막 현물 {spot}과 너무 다르다")
+        if k in x and x[k]["pts"][-1][0] >= d:
+            print("이미 있음"); return
+    for k, (v, c, _) in got.items():
+        x[k] = {"pts": (x.get(k, {}).get("pts", []) + [[d, v, c]])[-45:], "src": urls}
+    save(FUT, x)
+    print("적음: " + ", ".join(f"{SERIES[k]['n']} 선물 {d} {v[0]}" for k, v in got.items()))
+
+
+def rate(args):
+    """기준금리를 정하는 날에는 결정이 보도되는 대로 적는다. 연준은 새 금리가 적용되는 날(한국시간 발표일)로 적는다."""
+    urls, args = two(args)
+    k = next((a.split("=")[0] for a in args if "=" in a), "")
+    if k not in ("bok", "fed"):
+        raise SystemExit("막힘: bok나 fed 가운데 하나를 적는다")
+    d, got = read(args, (k,), 1)
+    v, h = got[k][0], load(HIST / f"{k}.json")
+    if d[:4] + "-" + d[4:6] + "-" + d[6:] not in load(ROOT / "data/rates.json")[k]:
+        raise SystemExit("막힘: rates.json에 적힌 결정일이 아니다")
+    if v == h[-1][1] or h[-1][0] >= d:
+        print("변동 없음"); return
+    if abs(v - h[-1][1]) > 1 or v * 4 % 1:
+        raise SystemExit(f"막힘: {h[-1][1]}%에서 {v}%로 바뀌는 것은 의심스럽다")
+    save(HIST / f"{k}.json", h + [[d, v]])
+    mark([k], d, urls)
+    print(f"적음: {SERIES[k]['n']} {d} {h[-1][1]}에서 {v}로")
+
+
+def due():
+    """지금 보도에서 옮길 것을 알려 준다. 아침에는 간밤의 유가와 연준, 오후에는 거래소 지수와 한국은행을 본다."""
+    t, iso, am, out = NOW.strftime("%Y%m%d"), NOW.date().isoformat(), NOW.hour < 12, []
+    y, R, F = NOW - D.timedelta(1), load(ROOT / "data/rates.json"), load(FUT, {})
+    if y.weekday() < 5 and NOW.hour >= 6 and max((x["pts"][-1][0] for x in F.values()), default="") < y.strftime("%Y%m%d"):
+        out.append(f"유가 {y:%Y%m%d}")
+    if am and iso in R["fed"]:
+        out.append(f"연준 {t}")
+    if NOW.weekday() < 5 and NOW.strftime("%H%M") >= "1530" and min(load(HIST / f"{k}.json")[-1][0] for k in WEEKLY) < t:
+        out.append(f"지수 {t}")
+    if not am and iso in R["bok"]:
+        out.append(f"한은 {t}")
+    print("\n".join(out) or "없음")
+
+
+def futures(k, h):
+    """현물보다 새로운 선물 마감가가 있으면 맨 위 숫자로 쓸 값을 준다."""
+    x = load(FUT, {}).get(k)
+    if not x or not h or x["pts"][-1][0] <= h[-1][0]:
+        return None
+    d, v, c = x["pts"][-1]
+    old = (D.datetime.strptime(d, "%Y%m%d") - D.timedelta(30)).strftime("%Y%m%d")
+    return {"d": d, "v": v, "p": round(v - c, 2), "o": next((p[1] for p in reversed(x["pts"]) if p[0] <= old), None), "src": x["src"]}
+
+
 def merge(k, m, new):
     old = [tuple(x) for x in load(HIST / f"{k}.json", [])]
     have, out = dict(old), list(old)
@@ -109,6 +235,8 @@ def merge(k, m, new):
                 out = [(a, v if a == d else b) for a, b in out]
             continue
         if out and d < out[-1][0]:
+            if k in WEEKLY and d > out[0][0]:   # 보도로 옮기지 못하고 지나간 거래일을 메운다
+                out = sorted(out + [(d, v)])
             continue
         if out:
             p = out[-1][1]
@@ -151,21 +279,11 @@ def collect():
         if "eia" in m and not EIA:
             print(f"{m['n']}: EIA_KEY가 없어 건너뜀"); continue
         try:
-            merge(k, m, ecos(m["ecos"], m.get("monthly"), m.get("step")) if "ecos" in m else us(m["us"]) if "us" in m else eia(m["eia"]))
+            new = ecos(m["ecos"], m.get("monthly"), m.get("step")) if "ecos" in m else us(m["us"]) if "us" in m else eia(m["eia"])
+            merge(k, m, new)
+            confirm(k, new)
         except Exception as e:
             WARN.append(f"{m['n']}: 받지 못함 ({hide(e)}{why(e)})")
-
-
-def posted():
-    """평일 저녁의 잦은 차례가 묻는다. 한국은행이 거래소 지수의 새 종가를 올렸을 때만 전체를 갱신한다.
-    조회가 안 되면 0으로 넘긴다. 정말 막혔으면 정해진 차례의 수집이 알린다."""
-    for k in sorted(WEEKLY):
-        try:
-            if max(d for d, _ in ecos(SERIES[k]["ecos"], False, False)) > load(HIST / f"{k}.json")[-1][0]:
-                return 1
-        except Exception as e:
-            print(f"{SERIES[k]['n']}: 조회하지 못함 ({hide(e)})", file=sys.stderr)
-    return 0
 
 
 # ── 의석: 열린국회정보의 의원 명부는 정당 이름으로 거르면 몇 명인지 알려 준다. 그 서버가 깃허브의 요청에 답하지 않아
@@ -240,6 +358,9 @@ def calendar():
     """공표 금지 기간을 가리는 선거일이 앞으로 열 달 안에 바닥나면 알린다."""
     if max(day(e["date"]) for e in load(ROOT / "data/elections.json")) < NOW.date() + D.timedelta(300):
         WARN.append("선거일: elections.json에 열 달 뒤의 선거가 없음. 다음 선거를 더할 것")
+    for k, v in load(ROOT / "data/rates.json").items():
+        if day(max(v)) < NOW.date() + D.timedelta(20):
+            WARN.append(f"금리 결정일: rates.json에 {SERIES[k]['n']}의 다음 결정일이 없음. 새해 일정을 더할 것")
 
 
 def assembly():
@@ -292,7 +413,7 @@ def related():
 
 def fresh(H):
     cut = (NOW - D.timedelta(10)).strftime("%Y%m%d")
-    good = [k for k in STRIP + SPARE if len(H[k]) > 1 and H[k][-1][0] >= cut]
+    good = [k for k in STRIP + SPARE if len(H[k]) > 1 and (futures(k, H[k]) or {"d": H[k][-1][0]})["d"] >= cut]
     return sorted(good[:4], key=(STRIP[:3] + SPARE[:1] + STRIP[3:] + SPARE[1:]).index)
 
 
@@ -305,15 +426,23 @@ def build(rel):
     (OUT / "index.html").write_text(page)
     H = {k: load(HIST / f"{k}.json", []) for k in SERIES}
     pub = {k: {f: m[f] for f in ("n", "s", "dp", "u", "t", "src")} | {"pts": H[k]} for k, m in SERIES.items() if H[k]}
+    for k, x in load(PRESS, {}).items():
+        d = max(x, default="")
+        if k in pub and d == H[k][-1][0]:
+            pub[k]["press"] = {"d": d, "src": x[d]}
+    for k in ("brent", "wti"):
+        if k in pub and (x := futures(k, H[k])):
+            pub[k]["fut"] = x
     cp = dict(map(tuple, H["cpi"]))
     pub["cpi"]["yoy"] = [[d, round((v / cp[str(int(d) - 100)] - 1) * 100, 1)] for d, v in H["cpi"] if str(int(d) - 100) in cp][-25:]
-    strip = [{"k": k, **{f: pub[k][f] for f in ("n", "s", "dp", "u", "t")}, "d": H[k][-1][0], "v": H[k][-1][1], "p": H[k][-2][1]} for k in fresh(H)]
+    strip = [{"k": k, **{f: pub[k][f] for f in ("n", "s", "dp", "u", "t")}, "d": H[k][-1][0], "v": H[k][-1][1], "p": H[k][-2][1]} | ({"t": "선물"} | {f: x[f] for f in ("d", "v", "p")} if (x := pub[k].get("fut")) else {}) for k in fresh(H)]
     save(OUT / "strip.json", {"items": strip, "of": rel["of"]})
+    top = lambda k: (pub[k]["fut"]["d"], pub[k]["fut"]["v"]) if "fut" in pub[k] else H[k][-1]
     P, S, cut = polls(), assembly(), (NOW - D.timedelta(10)).strftime("%Y%m%d")
     save(OUT / "all.json", {"at": NOW.isoformat(timespec="minutes"), "series": pub, "polls": P, "assembly": S, "related": rel["by"]})
     # 편집국의 지표 칸이 읽는 요약. old는 열흘 넘게 새 값이 없는 시장 지표(가끔 바뀌는 정책금리와 달마다 나오는 물가는 뺀다)
     save(OUT / "status.json", {"at": NOW.isoformat(timespec="minutes"), "warn": WARN[:12],
-        "items": [{"n": m["n"], "u": m["u"], "dp": m["dp"], "d": H[k][-1][0], "v": H[k][-1][1], "old": not (m.get("step") or m.get("monthly")) and H[k][-1][0] < cut} for k, m in SERIES.items() if H[k]],
+        "items": [{"n": m["n"], "u": m["u"], "dp": m["dp"], "d": d, "v": v, "old": not (m.get("step") or m.get("monthly")) and d < cut} for k, m in SERIES.items() if H[k] for d, v in [top(k)]],
         "poll": {f: P["polls"][-1][f] for f in ("to", "yes", "no")} if P["polls"] else None, "seat": S["asof"]})
     (OUT / ".nojekyll").touch()
 
@@ -321,8 +450,10 @@ def build(rel):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["seats"]:
         seats(sys.argv[2:]); sys.exit()
-    if sys.argv[1:] == ["fresh"]:
-        print(posted()); sys.exit()
+    if sys.argv[1:2] and sys.argv[1] in ("close", "oil", "rate"):
+        {"close": close, "oil": oil, "rate": rate}[sys.argv[1]](sys.argv[2:]); sys.exit()
+    if sys.argv[1:] == ["due"]:
+        due(); sys.exit()
     only = sys.argv[1:] == ["build"]
     if not only:
         collect()
