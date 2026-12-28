@@ -50,18 +50,25 @@ def save(p, x):
     p.write_text(json.dumps(x, ensure_ascii=False, separators=(",", ":")) + "\n", "utf-8")
 
 
+DEAD = set()   # 끝내 답하지 않은 서버. 같은 서버에 지표마다 다시 매달리면 갱신이 통째로 시간 제한에 걸린다
+
+
 def get(url):
+    host = urllib.parse.urlsplit(url).hostname
+    if host in DEAD:
+        raise OSError("앞에서 답하지 않은 서버라 건너뜀")
     # 누가 보내는 요청인지 주소까지 밝힌다. 이름만 적으면 에너지정보청이 403으로 거절한다.
     req = urllib.request.Request(url, headers={"User-Agent": "MetaPolitics-indicators/1.0 (+https://yonseij.github.io/indicators/)"})
     for n in range(3):   # 잠깐 끊긴 것이면 조금 쉬었다 다시 받는다. 거절(4xx)은 되풀이하지 않는다
         try:
-            with urllib.request.urlopen(req, timeout=40) as r:
+            with urllib.request.urlopen(req, timeout=25) as r:
                 return r.read().decode("utf-8-sig")
         except urllib.error.HTTPError as e:
             if n == 2 or e.code < 500 and e.code != 429:
                 raise
         except (OSError, EOFError):
             if n == 2:
+                DEAD.add(host)
                 raise
         time.sleep(5 * (n + 1))
 
