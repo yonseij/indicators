@@ -378,38 +378,17 @@ def assembly():
     return x
 
 
-# ── 관련 기사: 실린 기사의 제목, 꼭지, 요약에서 정해 둔 낱말을 찾는다
-RELATED = {
-    "kospi": r"코스피|KOSPI|국내주식|증시",
-    "krw": r"원[·/]?달러|환율",
-    "us10": r"미국 국채|미 국채|연준|FOMC",
-    "brent": r"브렌트|국제유가|유조선|원유|호르무즈|OPEC",
-    "rate": r"기준금리|금융통화위원|금통위|통화정책|한은.{0,12}금리",
-    "poll": r"지지율|국정운영 평가|여론조사",
-    "seat": r"필리버스터|탄핵소추|탄핵심판|국회 대치|본회의|정족수|개헌",
-}
+# ── 관련 기사: 기사 본문은 잠겨 있어 여기서 읽지 못한다. 독자판을 올릴 때 비공개 원본에서 제목만 골라
+#    metapolitics/data/related.json으로 내보내고(원본 저장소의 seal/seal.mjs), 여기서는 그것을 받아 쓴다
+RELATED = ("kospi", "krw", "us10", "brent", "rate", "poll", "seat")
 
 
 def related():
-    base, old = "https://yonseij.github.io/metapolitics/", load(ROOT / "data/related.json", {"by": {}, "of": {}})
+    old = load(ROOT / "data/related.json", {"by": {}, "of": {}})
     try:
-        rows = []
-        for d in sorted(json.loads(get(base + "data/index.json"))["days"], key=lambda x: x["date"], reverse=True)[:120]:
-            j = json.loads(get(f"{base}data/{d['date']}.json?v={d['v']}"))
-            for i, s in enumerate((j.get("issue") or {}).get("stories", [])):
-                rows.append((d["date"], f"article/{d['date']}/{i + 1}", "심층", s))
-            w = j.get("wire") or {}
-            for s in w.get("items", []) + w.get("older", []):
-                rows.append((d["date"], f"wire/{d['date']}/{s['id']}", "동향", s))
-        rows = [r for r in rows if not r[3].get("withdrawn")]
-        by, of = {}, {}
-        for k, rx in RELATED.items():
-            hit = [r for r in rows if r[3].get("scope") != "국제" or k in ("us10", "brent")]
-            hit = [r for r in hit if re.search(rx, " ".join(str(r[3].get(f) or "") for f in ("title", "topic", "homeDeck", "deck")))]
-            by[k] = [{"d": a, "h": h, "k": kind, "t": s["title"]} for a, h, kind, s in hit[:4]]
-            for _, h, _, _ in hit:
-                of.setdefault(h, []).append(k)
-        new = {"by": by, "of": of}
+        new = json.loads(get("https://yonseij.github.io/metapolitics/data/related.json"))
+        if set(new) != {"by", "of"} or set(new["by"]) != set(RELATED):
+            raise ValueError("모양이 다름")
         if new != old:
             save(ROOT / "data/related.json", new)
         return new
