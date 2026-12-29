@@ -10,7 +10,7 @@ const host = u => { try { return new URL(u).hostname.replace(/^(www|m|mobile)\./
 let A;
 
 /* 등락 */
-const diff = (v, p, rate) => { const d = v - p, q = Math.abs(rate ? d : d / p * 100); return +q.toFixed(2) === 0 ? h("span", {}, "보합") : h("span", {class: d > 0 ? "up" : "dn"}, (d > 0 ? "▲" : "▼") + q.toFixed(2) + (rate ? "%p" : "%")); };
+const diff = (v, p, rate) => { const d = v - p, q = Math.abs(rate ? d : d / p * 100); return +q.toFixed(2) === 0 ? h("span", {}, "보합") : h("span", {class: d > 0 ? "up" : "dn"}, h("span", {class: "ar"}, d > 0 ? "▲" : "▼"), q.toFixed(2) + (rate ? "%p" : "%")); };
 /* 그때 또는 그 바로 앞 값 */
 const at = (pts, t) => { let r = pts[0]; for (const p of pts) if (ts(p[0]) <= t) r = p; else break; return r; };
 

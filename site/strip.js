@@ -14,7 +14,7 @@ html[data-theme=dark] .mpi{--mpi-up:#f0897f;--mpi-dn:#7fb6e6}
 .mpi a{display:grid;grid-template-columns:auto 1fr;column-gap:4px;align-items:baseline;padding:13px 0 0;color:inherit;text-decoration:none;white-space:nowrap;font-variant-numeric:tabular-nums}
 .mpi-n{font-size:12px;line-height:16px;color:var(--gray)}.mpi-t{font-size:11px;line-height:15px;color:var(--gray)}.mpi-v{font-size:16px;line-height:22px;font-weight:620;letter-spacing:-.02em;color:var(--ink)}.mpi-c{font-size:12px;line-height:16px;color:var(--gray)}
 .mpi-n{order:1}.mpi-t{order:2}.mpi-v{order:3;grid-column:1/-1}.mpi-c{order:4;grid-column:1/-1}
-.mpi-c[data-w=up]{color:var(--mpi-up)}.mpi-c[data-w=dn]{color:var(--mpi-dn)}.mpi [data-s]{display:none}
+.mpi-c[data-w=up]{color:var(--mpi-up)}.mpi-c[data-w=dn]{color:var(--mpi-dn)}.mpi [data-s]{display:none}.mpi-a{margin-right:.28em;font-style:normal;font-size:.8em;vertical-align:.06em}
 .mpi a:hover .mpi-n{color:var(--ink)}.mpi a:focus-visible,.mpi-more a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 /* 휴대폰: 한 번에 하나씩, 아래에서 올라와 위로 나간다 */
 @container(max-width:619px){.mpi-g{display:block;position:relative;height:50px;margin-bottom:-12px;overflow:hidden}
@@ -33,15 +33,15 @@ html[data-theme=dark] .mpi{--mpi-up:#f0897f;--mpi-dn:#7fb6e6}
 .mpi-more a{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:46px;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:1rem;font-weight:550}
 .mpi-more a:after{content:"";width:7px;height:7px;border:solid currentColor;border-width:1.6px 1.6px 0 0;transform:rotate(45deg);margin-right:4px;opacity:.6}`;
   const el = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; e.append(...k); return e; };
-  const two = (c, long, short) => { const e = el("span", c); for (const [a, x] of [["data-l", long], ["data-s", short]]) { const s = el("span", "", x); s.setAttribute(a, ""); e.append(s); } return e; };
+  const two = (c, long, short) => { const e = el("span", c); for (const [a, x] of [["data-l", long], ["data-s", short]]) { const s = el("span", "", ...[x].flat()); s.setAttribute(a, ""); e.append(s); } return e; };
   const num = (x, n) => x.toLocaleString("ko-KR", {minimumFractionDigits: n, maximumFractionDigits: n});
 
   function row(items) {
     const box = el("section", "mpi"), grid = el("div", "mpi-g"); box.setAttribute("aria-label", "주요 지표"); box.append(grid);
     const last = items.map(m => m.d).sort().at(-1);   // 좁은 화면에서는 남보다 묵은 값에만 날짜를 붙인다
     for (const m of items) {
-      const rate = m.u === "%", d = m.v - m.p, q = Math.abs(rate ? d : d / m.p * 100), flat = +q.toFixed(2) === 0, s = d > 0 ? "▲" : "▼";
-      const c = flat ? two("mpi-c", "보합", "보합") : two("mpi-c", s + q.toFixed(2) + (rate ? "%p" : "%"), s + q.toFixed(rate ? 2 : 1) + (rate ? "" : "%"));
+      const rate = m.u === "%", d = m.v - m.p, q = Math.abs(rate ? d : d / m.p * 100), flat = +q.toFixed(2) === 0, s = () => el("span", "mpi-a", d > 0 ? "▲" : "▼");   // 화살표와 숫자 사이는 .mpi-a의 여백으로 띄운다
+      const c = flat ? two("mpi-c", "보합", "보합") : two("mpi-c", [s(), q.toFixed(2) + (rate ? "%p" : "%")], [s(), q.toFixed(rate ? 2 : 1) + (rate ? "" : "%")]);
       if (!flat) c.dataset.w = d > 0 ? "up" : "dn";
       const day = +m.d.slice(6) + "일", a = el("a", "", two("mpi-n", m.n, m.s), two("mpi-v", num(m.v, m.dp) + m.u, num(m.v, m.v >= 1000 ? 0 : m.dp) + m.u), c, two("mpi-t", day + (m.t ? " " + m.t : ""), day));
       if (m.d === last) a.lastChild.dataset.same = "";
