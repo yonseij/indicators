@@ -421,7 +421,7 @@ def fpi():
     end = (t.replace(day=1) + D.timedelta(32)).replace(day=1) - D.timedelta(1)
     log, final = load(FPI, []), NOW.date() >= end
     old = next((x for x in log if x["d"] == t.isoformat()), None)
-    if old and (old["final"] or not final):
+    if old and (old["final"] or not final) and "h" in log[-1]:
         return
     rows = [(D.date.fromisoformat(r["date"]), float(r["eci"]), r["Model"]) for r in csv.DictReader(io.StringIO(get(ECI))) if r["date"] and r["eci"]]
     rec = []
@@ -446,9 +446,16 @@ def fpi():
             n += 1; hit += f >= v
     x = {"d": t.isoformat(), "v": round(v, 4), "p": round((hit + 1) / (n + 1), 3), "k": round(k, 4), "m": rec[-1][2], "eci": rec[-1][1], "got": NOW.date().isoformat(), "final": final}
     if old:
-        x["first"] = old["v"]
-    save(FPI, sorted([y for y in log if y["d"] != x["d"]] + [x], key=lambda y: y["d"]))
-    print("FPI", x)
+        x["first"] = old.get("first", old["v"])
+    # 그래프에 쓰는 지난 값. 점수가 새로 매겨지면 과거도 달라지므로 같은 자료로 처음부터 다시 재고, 맨 끝 것에만 붙인다.
+    # GPT-4(2023년 3월)부터 이어지는 기록이라 한 해 뒤인 2024년 3월이 첫 값이다
+    h, u = [], D.date(2024, 3, 21)
+    while u <= t:
+        h.append([u.isoformat()[:7], round(pace(p, b0, b1, u)[0], 3)])
+        u = (u.replace(day=1) + D.timedelta(32)).replace(day=21)
+    x["h"] = h
+    save(FPI, sorted([{k: v for k, v in y.items() if k != "h"} for y in log if y["d"] != x["d"]] + [x], key=lambda y: y["d"]))
+    print("FPI", {k: v for k, v in x.items() if k != "h"}, len(h))
 
 
 def fresh(H):
