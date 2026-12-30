@@ -12,7 +12,7 @@
 지키는 것: 못 받으면 옛 값과 옛 날짜를 그대로 둔다. 터무니없이 튄 값은 싣지 않는다.
 지지율(data/polls.json), 의석(data/assembly.json), 선거일은 예약 작업이 적고, 여기서는 검사만 한다.
 """
-import csv, datetime as D, hashlib, io, json, os, random, re, shutil, sys, time, urllib.error, urllib.parse, urllib.request
+import csv, datetime as D, hashlib, io, json, math, os, random, re, shutil, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -397,65 +397,49 @@ def related():
         return old
 
 
-# ── AI 발전속도지수(FPI): 최근 12개월 동안 최고 ECI가 오른 폭을 기준 기간(2024-09-12~2025-12-21)의 연간 속도로 나눈 값.
-# 매월 21일까지 나온 모델로 잰다. 21일부터 잠정값, 그달 말일부터 확정값이고 확정한 뒤에는 고치지 않는다. 독자판 메뉴의 카드가 쓴다.
+# ── AI 일감 지수: 사람이 온라인 프리랜서에게 맡기는 일감을 100으로 놓고, 지금 가장 앞선 AI가 의뢰인이 받아 줄 만하게 끝낼 수 있는 몫.
+# 최고 모델이 실제로 이 시험을 치르지 않은 달이 많다. 그래서 같은 눈금 위에 있는 Epoch AI의 능력 점수(ECI)와 원격노동지수(RLI)의 난이도로 환산한다.
+# 매월 21일까지 나온 모델로 잰다. 21일부터 잠정값, 그달 말일부터 확정값이고 확정한 뒤에는 고치지 않는다. 독자판 메뉴의 카드(metapolitics/work.js)가 쓴다.
 # 실험 지표라 지표 줄과 INDEX에는 싣지 않고, 못 받아도 경고하지 않는다. 화면은 앞의 값과 날짜를 그대로 보인다.
-FPI = ROOT / "data/fpi.json"
-ECI = "https://epoch.ai/data/eci_scores.csv"
+WORK = ROOT / "data/work.json"
+ECI, EDI = "https://epoch.ai/data/eci_scores.csv", "https://epoch.ai/data/edi_scores.csv"
 
 
-def pace(p, b0, b1, t):   # p: (날짜, 최고점)인 신기록. 지수와 기준 기울기
-    b = [((d - b0).days / 365.25, v) for d, v in p if b0 <= d <= b1]
-    if len(b) < 3:
-        return None, 0
-    mx, my = sum(x for x, _ in b) / len(b), sum(v for _, v in b) / len(b)
-    k = sum((x - mx) * (v - my) for x, v in b) / sum((x - mx) ** 2 for x, _ in b)
-    top = lambda u: max(v for d, v in p if d <= u)
-    return (top(t) - top(t.replace(year=t.year - 1))) / k, k
-
-
-def fpi():
+def work():
     t = NOW.date().replace(day=21)
     if NOW.date() < t:
         t = (t.replace(day=1) - D.timedelta(1)).replace(day=21)
     end = (t.replace(day=1) + D.timedelta(32)).replace(day=1) - D.timedelta(1)
-    log, final = load(FPI, []), NOW.date() >= end
+    log, final = load(WORK, []), NOW.date() >= end
     old = next((x for x in log if x["d"] == t.isoformat()), None)
-    if old and (old["final"] or not final) and "h" in log[-1]:
+    if old and (old["final"] or not final):
         return
-    rows = [(D.date.fromisoformat(r["date"]), float(r["eci"]), r["Model"]) for r in csv.DictReader(io.StringIO(get(ECI))) if r["date"] and r["eci"]]
-    rec = []
-    for d, v, m in sorted(rows, key=lambda r: (r[0], -r[1])):
-        if d <= t and (not rec or v > rec[-1][1]):
-            rec.append((d, v, m))
-    b0, b1 = D.date(2024, 9, 12), D.date(2025, 12, 21)
-    p = [(d, v) for d, v, _ in rec]
-    v, k = pace(p, b0, b1, t)
-    if v is None or not 0 <= v < 50 or not 5 < k < 60:
-        raise ValueError(f"값이 이상함 {v} {k}")
-    # 속도가 그대로였어도 이만큼 나올 확률. 신기록의 간격과 오른 폭을 다시 뽑아 같은 계산을 되풀이하고, 기준 기울기도 매번 새로 구한다
-    q = [x for x in p if x[0] >= b0]
-    gap, jump = [(b[0] - a[0]).days for a, b in zip(q, q[1:])], [b[1] - a[1] for a, b in zip(q, q[1:])]
-    R, hit, n = random.Random(1), 0, 0
+    num = lambda x: float(x) if x else None
+    rows = [(D.date.fromisoformat(r["date"]), float(r["eci"]), num(r["eci_ci_low"]), num(r["eci_ci_high"]), r["Model"]) for r in csv.DictReader(io.StringIO(get(ECI))) if r["date"] and r["eci"]]
+    rli = next(r for r in csv.DictReader(io.StringIO(get(EDI))) if r["benchmark_name"] == "Remote Labor Index")
+    mid, k = float(rli["edi"]), float(rli["estimated_slope_scaled"])
+    if not (120 < mid < 260 and .03 < k < .6):
+        raise ValueError(f"난이도가 이상함 {mid} {k}")
+    top = lambda u: max((r for r in rows if r[0] <= u), key=lambda r: r[1])
+    share = lambda c, m=mid, s=k: 100 / (1 + math.exp(-s * (c - m)))
+    a = top(t)
+    # 오차 범위(90%). 모델 점수의 오차는 Epoch의 구간에서, 난이도와 기울기의 오차와 서로 얽힌 정도는 Epoch의 모형을 다시 돌려 얻은 값(2026-12-30)에서 가져온다
+    sd, R, sim = (a[3] - a[2]) / 3.29 if a[2] and a[3] else 0, random.Random(1), []
     for _ in range(20000):
-        d, c, z = b0, 0.0, [(b0, 0.0)]
-        while (d := d + D.timedelta(R.choice(gap))) <= t:
-            c += R.choice(jump); z.append((d, c))
-        f, _k = pace(z, b0, b1, t)
-        if f is not None:
-            n += 1; hit += f >= v
-    x = {"d": t.isoformat(), "v": round(v, 4), "p": round((hit + 1) / (n + 1), 3), "k": round(k, 4), "m": rec[-1][2], "eci": rec[-1][1], "got": NOW.date().isoformat(), "final": final}
+        z = R.gauss(0, 1); m = .68 * z + .733 * R.gauss(0, 1)
+        sim.append(share(a[1] + sd * z, mid + 2.89 * m, k * math.exp(.152 * (-.82 * m + .572 * R.gauss(0, 1)))))
+    sim.sort()
+    # 그래프에 쓰는 지난 값. 점수가 새로 매겨지면 과거도 달라지므로 같은 자료로 처음부터 다시 재고, 맨 끝 것에만 붙인다
+    h, u = [], D.date(2024, 12, 21)
+    while u <= t:
+        h.append([u.isoformat()[:7], round(share(top(u)[1]), 1)])
+        u = (u.replace(day=1) + D.timedelta(32)).replace(day=21)
+    x = {"d": t.isoformat(), "v": round(share(a[1]), 1), "lo": round(sim[1000], 1), "hi": round(sim[18999], 1), "m": a[4], "eci": a[1], "got": NOW.date().isoformat(), "final": final}
     if old:
         x["first"] = old.get("first", old["v"])
-    # 그래프에 쓰는 지난 값. 점수가 새로 매겨지면 과거도 달라지므로 같은 자료로 처음부터 다시 재고, 맨 끝 것에만 붙인다.
-    # GPT-4(2023년 3월)부터 이어지는 기록이라 한 해 뒤인 2024년 3월이 첫 값이다
-    h, u = [], D.date(2024, 3, 21)
-    while u <= t:
-        h.append([u.isoformat()[:7], round(pace(p, b0, b1, u)[0], 3)])
-        u = (u.replace(day=1) + D.timedelta(32)).replace(day=21)
     x["h"] = h
-    save(FPI, sorted([{k: v for k, v in y.items() if k != "h"} for y in log if y["d"] != x["d"]] + [x], key=lambda y: y["d"]))
-    print("FPI", {k: v for k, v in x.items() if k != "h"}, len(h))
+    save(WORK, sorted([{q: w for q, w in y.items() if q != "h"} for y in log if y["d"] != x["d"]] + [x], key=lambda y: y["d"]))
+    print("일감 지수", {q: w for q, w in x.items() if q != "h"}, len(h))
 
 
 def fresh(H):
@@ -491,8 +475,8 @@ def build(rel):
     save(OUT / "status.json", {"at": NOW.isoformat(timespec="minutes"), "warn": WARN[:12],
         "items": [{"n": m["n"], "u": m["u"], "dp": m["dp"], "d": d, "v": v, "old": not (m.get("step") or m.get("monthly")) and d < cut} for k, m in SERIES.items() if H[k] for d, v in [top(k)]],
         "poll": {f: P["polls"][-1][f] for f in ("to", "yes", "no")} if P["polls"] else None, "seat": S["asof"]})
-    if x := load(FPI, []):
-        save(OUT / "fpi.json", x[-1])
+    if x := load(WORK, []):
+        save(OUT / "work.json", x[-1])
     (OUT / ".nojekyll").touch()
 
 
@@ -508,9 +492,9 @@ if __name__ == "__main__":
         collect()
         calendar()
         try:
-            fpi()
+            work()
         except Exception as e:
-            print(f"FPI: 새로 재지 못함 ({hide(e)})")
+            print(f"일감 지수: 새로 재지 못함 ({hide(e)})")
     build(load(ROOT / "data/related.json", {"by": {}, "of": {}}) if only else related())
     if WARN:
         (OUT / "warn.txt").write_text("\n".join(WARN) + "\n", "utf-8")
