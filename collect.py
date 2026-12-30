@@ -12,7 +12,7 @@
 지키는 것: 못 받으면 옛 값과 옛 날짜를 그대로 둔다. 터무니없이 튄 값은 싣지 않는다.
 지지율(data/polls.json), 의석(data/assembly.json), 선거일은 예약 작업이 적고, 여기서는 검사만 한다.
 """
-import csv, datetime as D, hashlib, io, json, os, re, shutil, sys, time, urllib.error, urllib.parse, urllib.request
+import csv, datetime as D, hashlib, io, json, os, random, re, shutil, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -397,6 +397,60 @@ def related():
         return old
 
 
+# ── AI 발전속도지수(FPI): 최근 12개월 동안 최고 ECI가 오른 폭을 기준 기간(2024-09-12~2025-12-21)의 연간 속도로 나눈 값.
+# 매월 21일까지 나온 모델로 잰다. 21일부터 잠정값, 그달 말일부터 확정값이고 확정한 뒤에는 고치지 않는다. 독자판의 숨은 카드가 쓴다.
+# 실험 지표라 지표 줄과 INDEX에는 싣지 않고, 못 받아도 경고하지 않는다. 화면은 앞의 값과 날짜를 그대로 보인다.
+FPI = ROOT / "data/fpi.json"
+ECI = "https://epoch.ai/data/eci_scores.csv"
+
+
+def pace(p, b0, b1, t):   # p: (날짜, 최고점)인 신기록. 지수와 기준 기울기
+    b = [((d - b0).days / 365.25, v) for d, v in p if b0 <= d <= b1]
+    if len(b) < 3:
+        return None, 0
+    mx, my = sum(x for x, _ in b) / len(b), sum(v for _, v in b) / len(b)
+    k = sum((x - mx) * (v - my) for x, v in b) / sum((x - mx) ** 2 for x, _ in b)
+    top = lambda u: max(v for d, v in p if d <= u)
+    return (top(t) - top(t.replace(year=t.year - 1))) / k, k
+
+
+def fpi():
+    t = NOW.date().replace(day=21)
+    if NOW.date() < t:
+        t = (t.replace(day=1) - D.timedelta(1)).replace(day=21)
+    end = (t.replace(day=1) + D.timedelta(32)).replace(day=1) - D.timedelta(1)
+    log, final = load(FPI, []), NOW.date() >= end
+    old = next((x for x in log if x["d"] == t.isoformat()), None)
+    if old and (old["final"] or not final):
+        return
+    rows = [(D.date.fromisoformat(r["date"]), float(r["eci"]), r["Model"]) for r in csv.DictReader(io.StringIO(get(ECI))) if r["date"] and r["eci"]]
+    rec = []
+    for d, v, m in sorted(rows, key=lambda r: (r[0], -r[1])):
+        if d <= t and (not rec or v > rec[-1][1]):
+            rec.append((d, v, m))
+    b0, b1 = D.date(2024, 9, 12), D.date(2025, 12, 21)
+    p = [(d, v) for d, v, _ in rec]
+    v, k = pace(p, b0, b1, t)
+    if v is None or not 0 <= v < 50 or not 5 < k < 60:
+        raise ValueError(f"값이 이상함 {v} {k}")
+    # 속도가 그대로였어도 이만큼 나올 확률. 신기록의 간격과 오른 폭을 다시 뽑아 같은 계산을 되풀이하고, 기준 기울기도 매번 새로 구한다
+    q = [x for x in p if x[0] >= b0]
+    gap, jump = [(b[0] - a[0]).days for a, b in zip(q, q[1:])], [b[1] - a[1] for a, b in zip(q, q[1:])]
+    R, hit, n = random.Random(1), 0, 0
+    for _ in range(20000):
+        d, c, z = b0, 0.0, [(b0, 0.0)]
+        while (d := d + D.timedelta(R.choice(gap))) <= t:
+            c += R.choice(jump); z.append((d, c))
+        f, _k = pace(z, b0, b1, t)
+        if f is not None:
+            n += 1; hit += f >= v
+    x = {"d": t.isoformat(), "v": round(v, 4), "p": round((hit + 1) / (n + 1), 3), "k": round(k, 4), "m": rec[-1][2], "eci": rec[-1][1], "got": NOW.date().isoformat(), "final": final}
+    if old:
+        x["first"] = old["v"]
+    save(FPI, sorted([y for y in log if y["d"] != x["d"]] + [x], key=lambda y: y["d"]))
+    print("FPI", x)
+
+
 def fresh(H):
     cut = (NOW - D.timedelta(10)).strftime("%Y%m%d")
     good = [k for k in STRIP + SPARE if len(H[k]) > 1 and (futures(k, H[k]) or {"d": H[k][-1][0]})["d"] >= cut]
@@ -430,6 +484,8 @@ def build(rel):
     save(OUT / "status.json", {"at": NOW.isoformat(timespec="minutes"), "warn": WARN[:12],
         "items": [{"n": m["n"], "u": m["u"], "dp": m["dp"], "d": d, "v": v, "old": not (m.get("step") or m.get("monthly")) and d < cut} for k, m in SERIES.items() if H[k] for d, v in [top(k)]],
         "poll": {f: P["polls"][-1][f] for f in ("to", "yes", "no")} if P["polls"] else None, "seat": S["asof"]})
+    if x := load(FPI, []):
+        save(OUT / "fpi.json", x[-1])
     (OUT / ".nojekyll").touch()
 
 
@@ -444,6 +500,10 @@ if __name__ == "__main__":
     if not only:
         collect()
         calendar()
+        try:
+            fpi()
+        except Exception as e:
+            print(f"FPI: 새로 재지 못함 ({hide(e)})")
     build(load(ROOT / "data/related.json", {"by": {}, "of": {}}) if only else related())
     if WARN:
         (OUT / "warn.txt").write_text("\n".join(WARN) + "\n", "utf-8")
