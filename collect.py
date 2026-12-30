@@ -434,7 +434,7 @@ def work():
     while u <= t:
         h.append([u.isoformat()[:7], round(share(top(u)[1]), 1)])
         u = (u.replace(day=1) + D.timedelta(32)).replace(day=21)
-    x = {"d": t.isoformat(), "v": round(share(a[1]), 1), "lo": round(sim[1000], 1), "hi": round(sim[18999], 1), "m": a[4], "eci": a[1], "got": NOW.date().isoformat(), "final": final}
+    x = {"d": t.isoformat(), "v": round(share(a[1]), 1), "lo": round(sim[1000], 1), "hi": round(sim[18999], 1), "m": a[4], "eci": a[1], "mid": round(mid, 3), "k": round(k, 4), "got": NOW.date().isoformat(), "final": final}
     if old:
         x["first"] = old.get("first", old["v"])
     x["h"] = h
