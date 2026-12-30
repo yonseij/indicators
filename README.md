@@ -9,7 +9,7 @@
 - `data/polls.json`: 지지율. 전국지표조사(NBS) 하나만 싣는다. 여러 기관의 값을 섞지 않는다.
 - `data/assembly.json`: 국회 의석. 월요일과 목요일에 도는 예약 작업이 열린국회정보의 의원 명부에서 정당별 인원을 읽고, `collect.py seats`가 검산해 적는다. 국회 서버가 깃허브의 요청에는 답하지 않아 수집에 넣지 못했다(2026-12-28 확인). 합이 재적과 다르거나, 한꺼번에 스무 석 넘게 바뀌거나, 새 정당이 나오면 막힌다.
 - `out/status.json`: 편집국의 지표 칸이 읽는 요약. 독자판 저장소의 `metapolitics/make/indicators.py`가 매시간 편집국에 옮긴다.
-- `data/work.json`: AWI(AI Work Index, AI 일감 지수). 사람이 온라인 프리랜서에게 맡기는 일감을 100으로 놓고 가장 앞선 AI가 끝낼 수 있는 몫을 재는 실험 지표다. `collect.py`의 `work()`가 Epoch AI의 능력 점수를 원격노동지수(RLI)의 눈금으로 환산해 매월 21일에 잠정값, 말일에 확정값을 적는다. 지표 줄과 INDEX에는 싣지 않고, 독자판 메뉴의 카드(`metapolitics/work.js`)만 쓴다. 2026-12-30에 잠깐 싣던 AI 발전속도지수(FPI)를 대신한다.
+- `data/work.json`: AWI(AI Work Index, AI 노동지수). 사람이 온라인 프리랜서에게 맡기는 일감을 100으로 놓고 가장 앞선 AI가 끝낼 수 있는 몫을 재는 실험 지표다. `collect.py`의 `work()`가 Epoch AI의 능력 점수를 원격노동지수(RLI)의 눈금으로 환산해 매월 21일에 잠정값, 말일에 확정값을 적는다. 지표 줄과 INDEX에는 싣지 않고, 독자판 메뉴의 카드(`metapolitics/work.js`)만 쓴다. 2026-12-30에 잠깐 싣던 AI 발전속도지수(FPI)를 대신한다.
 - `data/elections.json`: 선거일. 공표 금지 기간을 가리는 데 쓴다. 선거가 새로 정해지면 더한다. 열 달 뒤의 선거가 없으면 `collect.py`가 알린다.
 - 한국은행 인증키는 Settings > Secrets and variables > Actions의 `ECOS_KEY`에 넣는다. 없으면 한국은행이 시험용으로 공개한 키를 쓴다. 유가는 `EIA_KEY`가 있어야 새로 받는다. 유가가 열흘 넘게 묵으면 첫 화면에서는 국고채 10년물이 그 칸을 대신한다.
 

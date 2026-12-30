@@ -397,7 +397,7 @@ def related():
         return old
 
 
-# ── AI 일감 지수: 사람이 온라인 프리랜서에게 맡기는 일감을 100으로 놓고, 지금 가장 앞선 AI가 의뢰인이 받아 줄 만하게 끝낼 수 있는 몫.
+# ── AI 노동지수: 사람이 온라인 프리랜서에게 맡기는 일감을 100으로 놓고, 지금 가장 앞선 AI가 의뢰인이 받아 줄 만하게 끝낼 수 있는 몫.
 # 최고 모델이 실제로 이 시험을 치르지 않은 달이 많다. 그래서 같은 눈금 위에 있는 Epoch AI의 능력 점수(ECI)와 원격노동지수(RLI)의 난이도로 환산한다.
 # 매월 21일까지 나온 모델로 잰다. 21일부터 잠정값, 그달 말일부터 확정값이고 확정한 뒤에는 고치지 않는다. 독자판 메뉴의 카드(metapolitics/work.js)가 쓴다.
 # 실험 지표라 지표 줄과 INDEX에는 싣지 않고, 못 받아도 경고하지 않는다. 화면은 앞의 값과 날짜를 그대로 보인다.
@@ -439,7 +439,7 @@ def work():
         x["first"] = old.get("first", old["v"])
     x["h"] = h
     save(WORK, sorted([{q: w for q, w in y.items() if q != "h"} for y in log if y["d"] != x["d"]] + [x], key=lambda y: y["d"]))
-    print("일감 지수", {q: w for q, w in x.items() if q != "h"}, len(h))
+    print("노동지수", {q: w for q, w in x.items() if q != "h"}, len(h))
 
 
 def fresh(H):
@@ -494,7 +494,7 @@ if __name__ == "__main__":
         try:
             work()
         except Exception as e:
-            print(f"일감 지수: 새로 재지 못함 ({hide(e)})")
+            print(f"노동지수: 새로 재지 못함 ({hide(e)})")
     build(load(ROOT / "data/related.json", {"by": {}, "of": {}}) if only else related())
     if WARN:
         (OUT / "warn.txt").write_text("\n".join(WARN) + "\n", "utf-8")
