@@ -92,8 +92,14 @@ def us(what):
         return [(r["effectiveDate"].replace("-", ""), float(r["targetRateTo"])) for r in d["refRates"]]
     out = []
     for y in sorted({NOW.year, (NOW - D.timedelta(20)).year}):
-        t = get("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/"
-                f"{y}/all?type=daily_treasury_yield_curve&field_tdr_date_value={y}&page&_format=csv")
+        try:
+            t = get("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/"
+                    f"{y}/all?type=daily_treasury_yield_curve&field_tdr_date_value={y}&page&_format=csv")
+        except urllib.error.HTTPError as e:
+            # 재무부는 새해 첫 거래일이 지나야 그해 파일을 만든다. 그 전의 404는 고장이 아니니 지난해 값까지만 받는다.
+            if e.code == 404 and out and y == NOW.year and NOW.month == 1 and NOW.day <= 7:
+                continue
+            raise
         for r in csv.DictReader(io.StringIO(t)):
             if r.get("10 Yr"):
                 m, d, yy = r["Date"].split("/")
